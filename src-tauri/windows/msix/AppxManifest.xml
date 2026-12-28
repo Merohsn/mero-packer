@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Identity package for Mero Packer (a "sparse" MSIX).
+
+  It carries no application files: uap10:AllowExternalContent points it at the
+  folder the MSI installs into, which is where mero-packer.exe and
+  mero-packer-shell.dll live. What it does carry is the package identity and the
+  COM + context-menu registrations that put Packer in the Windows 11 right-click
+  menu, which an unpackaged app cannot have.
+
+  The four CLSIDs match the classes in src-tauri/windows/shell/mero_shell.cpp.
+  Identity/@Version is filled in by the build from tauri.conf.json.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap10 com desktop4 desktop5 rescap">
+
+  <Identity
+    Name="MeroPacker"
+    Publisher="CN=Mero Packer"
+    Version="__VERSION__"
+    ProcessorArchitecture="neutral" />
+
+  <Properties>
+    <DisplayName>Mero Packer</DisplayName>
+    <PublisherDisplayName>Amr Hassan</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+  </Properties>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+
+  <Applications>
+    <Application
+      Id="MeroPacker"
+      Executable="mero-packer.exe"
+      uap10:TrustLevel="mediumIL"
+      uap10:RuntimeBehavior="win32App">
+
+      <uap:VisualElements
+        AppListEntry="none"
+        DisplayName="Mero Packer"
+        Description="Archive manager for Windows"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+
+      <Extensions>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="Mero Packer commands">
+              <com:Class Id="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A51" Path="mero-packer-shell.dll" ThreadingModel="STA" />
+              <com:Class Id="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A52" Path="mero-packer-shell.dll" ThreadingModel="STA" />
+              <com:Class Id="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A53" Path="mero-packer-shell.dll" ThreadingModel="STA" />
+              <com:Class Id="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A54" Path="mero-packer-shell.dll" ThreadingModel="STA" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
+
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop5:ItemType Type="*">
+              <desktop5:Verb Id="MeroPackerExtractHere" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A51" />
+              <desktop5:Verb Id="MeroPackerExtractTo" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A52" />
+              <desktop5:Verb Id="MeroPackerAdd" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A53" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory">
+              <desktop5:Verb Id="MeroPackerExtractHereFolder" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A51" />
+              <desktop5:Verb Id="MeroPackerExtractToFolder" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A52" />
+              <desktop5:Verb Id="MeroPackerAddFolder" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A53" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory\Background">
+              <desktop5:Verb Id="MeroPackerAddHere" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A54" />
+            </desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>

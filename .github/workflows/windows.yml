@@ -24,6 +24,21 @@ jobs:
       - name: Test the archive engine
         run: cargo test -p mero-archive
 
+      - name: C++ toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build the Explorer command DLL
+        shell: pwsh
+        run: |
+          cl /nologo /LD /std:c++17 /EHsc /O2 /W4 /DUNICODE /D_UNICODE `
+             src-tauri\windows\shell\mero_shell.cpp `
+             /Fe:src-tauri\windows\mero-packer-shell.dll `
+             /link /DEF:src-tauri\windows\shell\mero_shell.def
+          if ($LASTEXITCODE -ne 0) { throw "the Explorer command DLL did not build" }
+          if (!(Test-Path "src-tauri\windows\mero-packer-shell.dll")) { throw "no DLL produced" }
+
       - name: Build MSI and setup.exe
         run: npx --yes @tauri-apps/cli@^2 build --bundles msi,nsis
 
@@ -40,7 +55,43 @@ jobs:
           Copy-Item $msi.FullName "dist/MeroPacker-$version-x64.msi"
           Copy-Item $exe.FullName "dist/MeroPacker-Setup-$version.exe"
 
-          Get-ChildItem dist | ForEach-Object {
+      - name: Build and sign the identity package
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.MEROPACKER_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.MEROPACKER_PFX_PASSWORD }}
+        run: |
+          $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $version = $conf.version
+
+          $stage = "dist/msix"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item -Recurse src-tauri/windows/msix/Assets $stage
+
+          $manifest = Get-Content src-tauri/windows/msix/AppxManifest.xml -Raw
+          $manifest = $manifest.Replace('__VERSION__', "$version.0")
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+          [IO.File]::WriteAllText((Join-Path $stage 'AppxManifest.xml'), $manifest, $utf8)
+
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Directory |
+            Where-Object { Test-Path (Join-Path $_.FullName 'x64\makeappx.exe') } |
+            Sort-Object Name -Descending | Select-Object -First 1
+          if (-not $sdk) { throw "Windows SDK tools not found" }
+          $makeappx = Join-Path $sdk.FullName 'x64\makeappx.exe'
+          $signtool = Join-Path $sdk.FullName 'x64\signtool.exe'
+
+          $msix = "dist/MeroPacker-$version.msix"
+          & $makeappx pack /o /nv /d $stage /p $msix
+          if ($LASTEXITCODE -ne 0) { throw "makeappx failed" }
+
+          $pfx = Join-Path $env:RUNNER_TEMP 'mero-packer.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+          & $signtool sign /fd SHA256 /f $pfx /p $PFX_PASSWORD $msix
+          if ($LASTEXITCODE -ne 0) { throw "signtool failed" }
+
+          Copy-Item src-tauri/windows/msix/MeroPacker-Certificate.cer "dist/MeroPacker-Certificate.cer"
+
+          Get-ChildItem dist -File | ForEach-Object {
             "$($_.Name)  $($_.Length) bytes  $((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())"
           }
 

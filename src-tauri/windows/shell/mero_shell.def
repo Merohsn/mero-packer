@@ -1,0 +1,4 @@
+LIBRARY mero-packer-shell
+EXPORTS
+    DllGetClassObject   PRIVATE
+    DllCanUnloadNow     PRIVATE
