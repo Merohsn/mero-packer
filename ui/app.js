@@ -414,7 +414,7 @@ function wire() {
     el("about-name").textContent = info.name;
     el("about-version").textContent = `${info.version} · Windows x64`;
     el("about-author").textContent = info.author;
-    el("about-site").textContent = `${info.email} · ${info.site}`;
+    el("about-site").textContent = `${info.email} · ${info.handle} · ${info.site}`;
     const list = el("about-components");
     list.replaceChildren();
     for (const component of info.components) {

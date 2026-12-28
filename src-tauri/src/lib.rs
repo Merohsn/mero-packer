@@ -150,6 +150,7 @@ pub struct AppInfo {
     pub version: String,
     pub author: String,
     pub email: String,
+    pub handle: String,
     pub site: String,
     pub components: Vec<Component>,
 }
@@ -168,7 +169,8 @@ fn app_info() -> AppInfo {
         name: "Mero Packer".into(),
         version: env!("CARGO_PKG_VERSION").into(),
         author: "Amr Hassan".into(),
-        email: "mero@merohsn.dev".into(),
+        email: "amrhassan23@yahoo.com".into(),
+        handle: "@AmrHassanESL".into(),
         site: "https://github.com/Merohsn/mero-packer".into(),
         components: vec![
             Component {
