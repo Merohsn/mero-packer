@@ -117,12 +117,11 @@ jobs:
           "certificate in LocalMachine\TrustedPeople: $([bool]$cert)"
           $pkg = Get-AppxPackage MeroPacker
           "package registered: $([bool]$pkg) $($pkg.PackageFullName)"
-          if (Test-Path 'C:\ProgramData\Mero Packer\identity.log') {
-            "--- identity log"
-            Get-Content 'C:\ProgramData\Mero Packer\identity.log'
-          } else { "no identity log written by the installer" }
+          foreach ($f in @('C:\ProgramData\Mero Packer\identity.log','C:\ProgramData\Mero Packer\identity-install.log')) {
+            if (Test-Path $f) { "--- $f"; Get-Content $f } else { "missing: $f" }
+          }
           "--- custom action lines from the install log"
-          Select-String -Path $log -Pattern 'MeroPackerTrustCertificate|MeroPackerRegisterPackage|CustomAction' | Select-Object -First 20 | ForEach-Object { $_.Line }
+          Select-String -Path $log -Pattern 'MeroPacker' | Select-Object -First 20 | ForEach-Object { $_.Line }
 
       - name: Upload installers
         uses: actions/upload-artifact@v4

@@ -127,7 +127,7 @@
                   Execute="deferred" Impersonate="no" Return="ignore" />
     <CustomAction Id="MeroPackerRegisterPackage"
                   Directory="INSTALLDIR"
-                  ExeCommand="&quot;[SystemFolder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command &quot;Add-AppxPackage -Path '[INSTALLDIR]MeroPacker.msix' -ExternalLocation '[INSTALLDIR]'&quot;"
+                  ExeCommand="&quot;[SystemFolder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command &quot;$log='C:\ProgramData\Mero Packer\identity-install.log'; New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null; try { Add-AppxPackage -Path '[INSTALLDIR]MeroPacker.msix' -ExternalLocation '[INSTALLDIR]' *> $log; 'OK' | Out-File $log -Append } catch { 'FAILED' | Out-File $log -Append; ($_ | Out-String) | Out-File $log -Append; ('hresult 0x{0:X8}' -f $_.Exception.HResult) | Out-File $log -Append }&quot;"
                   Execute="deferred" Impersonate="yes" Return="ignore" />
     <CustomAction Id="MeroPackerRemovePackage"
                   Directory="INSTALLDIR"
