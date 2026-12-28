@@ -225,7 +225,7 @@ body {
 }
 
 .col-modified {
-  width: 160px;
+  width: 200px;
 }
 
 .list tbody tr {
@@ -441,4 +441,159 @@ html[dir="rtl"] .list td.num {
 
 .menu-state .state {
   font-weight: 600;
+}
+
+/* ---------- 0.2.0: the window WinRAR users expect ---------- */
+
+.toolbar {
+  gap: 2px;
+  padding: 8px 10px 6px;
+}
+
+.toolbar .tb {
+  flex-direction: column;
+  gap: 4px;
+  min-width: 74px;
+  padding: 8px 8px 6px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+}
+
+.toolbar .tb .glyph {
+  font-size: 22px;
+  line-height: 1;
+  font-weight: 800;
+}
+
+.toolbar .tb:disabled {
+  opacity: 0.42;
+}
+
+.toolbar .tb.ghost {
+  min-width: 40px;
+  font-size: 15px;
+}
+
+.icon-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pathbar input {
+  font-weight: 600;
+}
+
+.list th {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.list td {
+  font-weight: 600;
+}
+
+.list td.dir {
+  font-weight: 800;
+}
+
+.status {
+  font-weight: 600;
+}
+
+/* ---------- settings: tree on the left, page on the right ---------- */
+
+dialog.settings {
+  width: min(860px, 92vw);
+}
+
+.settings-body {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 12px;
+  padding: 18px 20px;
+}
+
+.settings-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.settings-main {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  gap: 18px;
+  min-height: 420px;
+}
+
+.settings-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-card);
+  background: var(--layer);
+}
+
+.tree-item {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tree-item:hover {
+  background: var(--hover);
+}
+
+.tree-item.current {
+  background: var(--selected);
+  color: var(--accent);
+}
+
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.group {
+  margin: 0;
+  padding: 10px 14px 14px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.group legend {
+  padding: 0 6px;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.group .check {
+  margin-top: 6px;
 }

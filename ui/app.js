@@ -17,6 +17,37 @@ const STRINGS = {
   en: {
     open: "Open",
     extract: "Extract",
+    extractTo: "Extract To",
+    test: "Test",
+    view: "View",
+    delete: "Delete",
+    find: "Find",
+    wizard: "Wizard",
+    info: "Info",
+    repair: "Repair",
+    type: "Type",
+    folder: "Folder",
+    file: "File",
+    pageInterface: "Interface",
+    pageIntegration: "Integration",
+    colorMode: "Colour mode",
+    themeSystem: "System default",
+    themeLight: "Light",
+    themeDark: "Dark",
+    history: "History",
+    keepHistory: "Keep archives history",
+    historyDialogs: "Allow history in dialogs",
+    toolbar: "Toolbar",
+    tbSmall: "Small buttons",
+    tbLarge: "Large buttons",
+    tbText: "Show button text",
+    tbLock: "Lock toolbars",
+    misc: "Miscellaneous",
+    alwaysOnTop: "Always on top",
+    fullPaths: "Full paths in title bar",
+    taskbarProgress: "Taskbar progress bar",
+    shellMenuLegend: "Explorer",
+    win11Menu: "Windows 11 menu",
     add: "Add",
     name: "Name",
     size: "Size",
@@ -54,6 +85,7 @@ const STRINGS = {
       "The Windows 11 menu needs the package certificate trusted in a Local Computer store, which asks for administrator rights once.",
     menuFixed: "Windows 11 menu: registering…",
     close: "Close",
+    ok: "OK",
     components: "Open-source components",
     opened: "Opened",
     extracted: "Extracted",
@@ -79,6 +111,37 @@ const STRINGS = {
     emptyBody:
       "أفلت أرشيفًا هنا أو اضغط فتح. 7z و zip و rar و tar و tar.gz و tar.xz وملفات gz و bz2 و xz و zst المفردة.",
     extractTitle: "استخراج",
+    extractTo: "استخراج إلى",
+    test: "اختبار",
+    view: "عرض",
+    delete: "حذف",
+    find: "بحث",
+    wizard: "معالج",
+    info: "معلومات",
+    repair: "إصلاح",
+    type: "النوع",
+    folder: "مجلد",
+    file: "ملف",
+    pageInterface: "الواجهة",
+    pageIntegration: "التكامل",
+    colorMode: "نمط الألوان",
+    themeSystem: "حسب النظام",
+    themeLight: "فاتح",
+    themeDark: "داكن",
+    history: "السجل",
+    keepHistory: "احتفظ بسجل الأرشيفات",
+    historyDialogs: "اسمح بالسجل في النوافذ",
+    toolbar: "شريط الأدوات",
+    tbSmall: "أزرار صغيرة",
+    tbLarge: "أزرار كبيرة",
+    tbText: "إظهار نص الأزرار",
+    tbLock: "تثبيت الأشرطة",
+    misc: "متفرقات",
+    alwaysOnTop: "دائماً في المقدمة",
+    fullPaths: "المسارات الكاملة في شريط العنوان",
+    taskbarProgress: "شريط التقدم في شريط المهام",
+    shellMenuLegend: "المستكشف",
+    win11Menu: "قائمة ويندوز 11",
     destination: "المكان",
     browse: "استعراض",
     password: "كلمة المرور (إن كان الأرشيف يحتاجها)",
@@ -105,6 +168,7 @@ const STRINGS = {
       "تحتاج قائمة ويندوز 11 إلى شهادة الحزمة موثوقة في مخزن «الكمبيوتر المحلي»، وهذا يطلب صلاحيات المسؤول مرة واحدة.",
     menuFixed: "قائمة ويندوز 11: جارٍ التسجيل…",
     close: "إغلاق",
+    ok: "موافق",
     components: "مكوّنات مفتوحة المصدر",
     opened: "تم الفتح",
     extracted: "تم الاستخراج",
@@ -210,6 +274,35 @@ function sortedRows() {
   return rows;
 }
 
+const TYPE_NAMES = {
+  "7z": "7z archive",
+  zip: "Zip archive",
+  zipx: "Zip archive",
+  rar: "RAR archive",
+  tar: "Tar archive",
+  gz: "Gzip archive",
+  tgz: "Compressed tar",
+  bz2: "Bzip2 archive",
+  xz: "Xz archive",
+  zst: "Zstandard archive",
+  pdf: "PDF document",
+  txt: "Text document",
+  png: "PNG image",
+  jpg: "JPEG image",
+  jpeg: "JPEG image",
+  exe: "Application",
+  msi: "Windows Installer",
+};
+
+function typeLabel(entry) {
+  if (entry.isDir) return t("folder");
+  const name = entry.path.split(/[\\/]/).pop() || "";
+  const dot = name.lastIndexOf(".");
+  if (dot < 0) return t("file");
+  const ext = name.slice(dot + 1).toLowerCase();
+  return TYPE_NAMES[ext] || `${ext.toUpperCase()} ${t("file")}`;
+}
+
 function renderList() {
   const rows = sortedRows();
   const body = el("rows");
@@ -229,15 +322,14 @@ function renderList() {
     sizeCell.className = "num";
     sizeCell.textContent = entry.isDir ? "" : formatSize(entry.size);
 
-    const packedCell = document.createElement("td");
-    packedCell.className = "num";
-    packedCell.textContent = entry.isDir ? "" : formatSize(entry.packed);
+    const typeCell = document.createElement("td");
+    typeCell.textContent = typeLabel(entry);
 
     const timeCell = document.createElement("td");
     timeCell.className = "num";
     timeCell.textContent = formatTime(entry.modified);
 
-    tr.append(nameCell, sizeCell, packedCell, timeCell);
+    tr.append(nameCell, sizeCell, typeCell, timeCell);
     fragment.append(tr);
   }
   body.append(fragment);
@@ -315,6 +407,17 @@ async function createArchive() {
   }
 }
 
+function wireSettingsTree() {
+  const items = document.querySelectorAll(".tree-item");
+  const pages = document.querySelectorAll(".settings-page");
+  for (const item of items) {
+    item.addEventListener("click", () => {
+      for (const other of items) other.classList.toggle("current", other === item);
+      for (const page of pages) page.hidden = page.dataset.page !== item.dataset.page;
+    });
+  }
+}
+
 async function refreshMenuState() {
   let registered = false;
   try {
@@ -373,6 +476,7 @@ async function runStartupVerb(verb) {
 /* ---------- wiring ---------- */
 
 function wire() {
+  wireSettingsTree();
   el("btn-open").addEventListener("click", pickArchive);
   el("btn-open-2").addEventListener("click", pickArchive);
 

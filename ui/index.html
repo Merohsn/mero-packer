@@ -9,14 +9,35 @@
   <body>
     <div class="shell">
       <header class="toolbar">
-        <button id="btn-open" class="tb accent" type="button">
-          <span class="glyph" aria-hidden="true">＋</span><span data-i18n="open">Open</span>
-        </button>
-        <button id="btn-extract" class="tb" type="button" disabled>
-          <span class="glyph" aria-hidden="true">⇩</span><span data-i18n="extract">Extract</span>
+        <button id="btn-open" class="tb" type="button">
+          <span class="glyph" aria-hidden="true">▤</span><span data-i18n="open">Open</span>
         </button>
         <button id="btn-add" class="tb" type="button">
-          <span class="glyph" aria-hidden="true">▤</span><span data-i18n="add">Add</span>
+          <span class="glyph" aria-hidden="true">＋</span><span data-i18n="add">Add</span>
+        </button>
+        <button id="btn-extract" class="tb" type="button" disabled>
+          <span class="glyph" aria-hidden="true">⇩</span><span data-i18n="extractTo">Extract To</span>
+        </button>
+        <button id="btn-test" class="tb" type="button" disabled>
+          <span class="glyph" aria-hidden="true">✓</span><span data-i18n="test">Test</span>
+        </button>
+        <button id="btn-view" class="tb" type="button" disabled>
+          <span class="glyph" aria-hidden="true">◫</span><span data-i18n="view">View</span>
+        </button>
+        <button id="btn-delete" class="tb" type="button" disabled>
+          <span class="glyph" aria-hidden="true">✕</span><span data-i18n="delete">Delete</span>
+        </button>
+        <button id="btn-find" class="tb" type="button" disabled>
+          <span class="glyph" aria-hidden="true">⌕</span><span data-i18n="find">Find</span>
+        </button>
+        <button id="btn-wizard" class="tb" type="button" disabled>
+          <span class="glyph" aria-hidden="true">✦</span><span data-i18n="wizard">Wizard</span>
+        </button>
+        <button id="btn-info" class="tb" type="button" disabled>
+          <span class="glyph" aria-hidden="true">ⓘ</span><span data-i18n="info">Info</span>
+        </button>
+        <button id="btn-repair" class="tb" type="button" disabled>
+          <span class="glyph" aria-hidden="true">✚</span><span data-i18n="repair">Repair</span>
         </button>
         <span class="spacer"></span>
         <button id="btn-lang" class="tb ghost" type="button" title="العربية / English">AR</button>
@@ -25,6 +46,7 @@
       </header>
 
       <div class="pathbar">
+        <button id="btn-up" class="icon-btn" type="button" title="Up one level" disabled>↑</button>
         <input id="archive-path" readonly value="" data-i18n-placeholder="noArchive" placeholder="No archive open" />
         <span id="archive-format" class="chip" hidden></span>
       </div>
@@ -35,7 +57,7 @@
           <h1 data-i18n="emptyTitle">Nothing open</h1>
           <p data-i18n="emptyBody">Drop an archive here, or press Open. 7z, zip, rar, tar, tar.gz, tar.xz and single-file gz, bz2, xz and zst.</p>
           <button id="btn-open-2" class="tb accent" type="button">
-            <span class="glyph" aria-hidden="true">＋</span><span data-i18n="open">Open</span>
+            <span class="glyph" aria-hidden="true">▤</span><span data-i18n="open">Open</span>
           </button>
         </div>
 
@@ -44,7 +66,7 @@
             <tr>
               <th class="col-name" data-sort="path" data-i18n="name">Name</th>
               <th class="col-size" data-sort="size" data-i18n="size">Size</th>
-              <th class="col-packed" data-sort="packed" data-i18n="packed">Packed</th>
+              <th class="col-type" data-i18n="type">Type</th>
               <th class="col-modified" data-sort="modified" data-i18n="modified">Modified</th>
             </tr>
           </thead>
@@ -133,23 +155,73 @@
       </form>
     </dialog>
 
-    <!-- Settings -->
-    <dialog id="dlg-settings" class="card">
-      <form method="dialog" class="dialog-body">
-        <h2 data-i18n="settings">Settings</h2>
-        <label class="check">
-          <input id="shell-menu" type="checkbox" />
-          <span data-i18n="shellMenu">Explorer right-click entries (Extract Here, Extract to folder, Add to archive)</span>
-        </label>
-        <p class="hint" data-i18n="shellMenuHint">On Windows 11 these appear under "Show more options".</p>
+    <!-- Settings: the tree on the left, one page at a time on the right. -->
+    <dialog id="dlg-settings" class="card settings">
+      <form method="dialog" class="settings-body">
+        <h2 class="settings-title" data-i18n="settings">Settings</h2>
+        <div class="settings-main">
+          <nav class="settings-tree" aria-label="Settings pages">
+            <button class="tree-item current" type="button" data-page="interface" data-i18n="pageInterface">Interface</button>
+            <button class="tree-item" type="button" data-page="integration" data-i18n="pageIntegration">Integration</button>
+          </nav>
 
-        <div class="menu-state">
-          <span id="menu-state-text" class="state" data-i18n="menuChecking">Checking the Windows 11 menu…</span>
-          <button id="btn-register-menu" class="tb" type="button" data-i18n="menuRepair">Register now</button>
+          <section class="settings-page" data-page="interface">
+            <fieldset class="group">
+              <legend data-i18n="colorMode">Colour mode</legend>
+              <label class="check"><input type="radio" name="theme" value="system" checked /><span data-i18n="themeSystem">System default</span></label>
+              <label class="check"><input type="radio" name="theme" value="light" /><span data-i18n="themeLight">Light</span></label>
+              <label class="check"><input type="radio" name="theme" value="dark" /><span data-i18n="themeDark">Dark</span></label>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend data-i18n="history">History</legend>
+              <label class="check"><input id="keep-history" type="checkbox" checked /><span data-i18n="keepHistory">Keep archives history</span></label>
+              <label class="check"><input id="history-dialogs" type="checkbox" checked /><span data-i18n="historyDialogs">Allow history in dialogs</span></label>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend data-i18n="toolbar">Toolbar</legend>
+              <label class="field">
+                <select id="toolbar-size">
+                  <option value="small" data-i18n="tbSmall">Small buttons</option>
+                  <option value="large" selected data-i18n="tbLarge">Large buttons</option>
+                </select>
+              </label>
+              <label class="check"><input id="toolbar-text" type="checkbox" checked /><span data-i18n="tbText">Show button text</span></label>
+              <label class="check"><input id="toolbar-lock" type="checkbox" /><span data-i18n="tbLock">Lock toolbars</span></label>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend data-i18n="misc">Miscellaneous</legend>
+              <label class="check"><input id="always-on-top" type="checkbox" /><span data-i18n="alwaysOnTop">Always on top</span></label>
+              <label class="check"><input id="full-paths" type="checkbox" checked /><span data-i18n="fullPaths">Full paths in title bar</span></label>
+              <label class="check"><input id="taskbar-progress" type="checkbox" checked /><span data-i18n="taskbarProgress">Taskbar progress bar</span></label>
+            </fieldset>
+          </section>
+
+          <section class="settings-page" data-page="integration" hidden>
+            <fieldset class="group">
+              <legend data-i18n="shellMenuLegend">Explorer</legend>
+              <label class="check">
+                <input id="shell-menu" type="checkbox" />
+                <span data-i18n="shellMenu">Explorer right-click entries (Extract Here, Extract to folder, Add to archive)</span>
+              </label>
+              <p class="hint" data-i18n="shellMenuHint">On Windows 11 these appear under "Show more options".</p>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend data-i18n="win11Menu">Windows 11 menu</legend>
+              <div class="menu-state">
+                <span id="menu-state-text" class="state" data-i18n="menuChecking">Checking the Windows 11 menu…</span>
+                <button id="btn-register-menu" class="tb" type="button" data-i18n="menuRepair">Register now</button>
+              </div>
+              <p class="hint" data-i18n="menuStateHint">The Windows 11 menu needs the package certificate trusted in a Local Computer store, which asks for administrator rights once.</p>
+            </fieldset>
+          </section>
         </div>
-        <p class="hint" data-i18n="menuStateHint">The Windows 11 menu needs the package certificate trusted in a Local Computer store, which asks for administrator rights once.</p>
+
         <menu class="dialog-actions">
-          <button value="close" class="tb accent" data-i18n="close">Close</button>
+          <button value="close" class="tb accent" data-i18n="ok">OK</button>
         </menu>
       </form>
     </dialog>
