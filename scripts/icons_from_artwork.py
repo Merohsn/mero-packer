@@ -5,6 +5,10 @@ The drawing is used whole at every size: 256, 48, 32 and 16, each resampled
 down from the original and nothing else done to it. That is his call: at 16 it
 is soft, and he chose it over any simplified mark.
 
+The only thing removed is the black field outside the tile's rounded edge,
+which is not part of the drawing (see artwork_transparent.py). Inside the tile
+nothing changes.
+
 Run from the repository root:
 
     python3 scripts/icons_from_artwork.py
@@ -14,7 +18,7 @@ import os
 
 from PIL import Image, ImageDraw, ImageFont
 
-ARTWORK = "artwork/mero-packer-icon.jpg"
+ARTWORK = "artwork/mero-packer-icon.png"
 ICONS = "src-tauri/icons"
 PREVIEW = "artwork/icon-sheet.png"
 SIZES = (256, 48, 32, 16)
@@ -57,7 +61,7 @@ def write_sheet(images, path):
     canvas = Image.new("RGB", (width, height), (250, 250, 250))
     draw = ImageDraw.Draw(canvas)
     draw.text((18, 12), "Mero Packer icon - his drawing at 256, 48, 32 and 16,", fill=(20, 20, 20), font=title_font)
-    draw.text((18, 32), "cut and nothing else", fill=(20, 20, 20), font=title_font)
+    draw.text((18, 32), "cut and nothing else, corners outside the rounded tile transparent", fill=(20, 20, 20), font=title_font)
 
     left_w = 620
 
@@ -68,7 +72,7 @@ def write_sheet(images, path):
         x = 30
         baseline = top + 160
         for size in (16, 32, 48):
-            canvas.paste(images[size], (x, baseline - size))
+            canvas.paste(images[size], (x, baseline - size), images[size])
             draw.text((x, baseline + 10), f"{size}px", fill=colour, font=small)
             x += 150
 
@@ -77,12 +81,12 @@ def write_sheet(images, path):
 
     big = images[256]
     draw.rectangle([left_w, 64, width, 264], fill=LIGHT)
-    canvas.paste(big, (left_w + 30, 74))
+    canvas.paste(big, (left_w + 30, 74), big)
     draw.text((left_w + 300, 150), "256px", fill=(40, 40, 40), font=small)
     draw.text((left_w + 300, 172), "light", fill=(110, 110, 110), font=small)
 
     draw.rectangle([left_w, 268, width, 468], fill=DARK)
-    canvas.paste(big, (left_w + 30, 278))
+    canvas.paste(big, (left_w + 30, 278), big)
     draw.text((left_w + 300, 354), "256px", fill=(235, 235, 235), font=small)
     draw.text((left_w + 300, 376), "dark", fill=(160, 160, 160), font=small)
 
@@ -91,7 +95,7 @@ def write_sheet(images, path):
     x = 24
     for size, factor in ((16, 6), (32, 4), (48, 3)):
         zoom = images[size].resize((size * factor, size * factor), Image.NEAREST)
-        canvas.paste(zoom, (x, 522))
+        canvas.paste(zoom, (x, 522), zoom)
         draw.text((x, 526 + size * factor), f"{size}px x{factor}", fill=(40, 40, 40), font=small)
         x += size * factor + 34
 
@@ -99,7 +103,7 @@ def write_sheet(images, path):
 
 
 def main():
-    source = Image.open(ARTWORK).convert("RGB")
+    source = Image.open(ARTWORK).convert("RGBA")
     images = cuts(source)
     write_icons(images)
     write_sheet(images, PREVIEW)
