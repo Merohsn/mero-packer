@@ -109,8 +109,8 @@ jobs:
         continue-on-error: true
         run: |
           $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
-          $msi = "dist/MeroPacker-$($conf.version)-x64.msi"
-          $log = "dist/install.log"
+          $msi = (Resolve-Path "dist/MeroPacker-$($conf.version)-x64.msi").Path
+          $log = (Join-Path (Get-Location) "dist/install.log")
           $p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList "/i","`"$msi`"","/qn","/l*v","`"$log`""
           "install exit code: $($p.ExitCode)"
           $cert = Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object { $_.Subject -eq 'CN=Mero Packer' }
