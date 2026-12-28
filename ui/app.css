@@ -37,6 +37,11 @@
   box-sizing: border-box;
 }
 
+/* A class rule with display would otherwise beat the hidden attribute. */
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   height: 100%;
@@ -237,6 +242,8 @@ body {
 
 .list td {
   padding: 7px 12px;
+  /* A path keeps its own direction inside an Arabic layout. */
+  unicode-bidi: plaintext;
   border-bottom: 1px solid var(--stroke);
   white-space: nowrap;
   overflow: hidden;
