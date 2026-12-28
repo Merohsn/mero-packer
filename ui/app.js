@@ -46,6 +46,13 @@ const STRINGS = {
     settings: "Settings",
     shellMenu: "Explorer right-click entries (Extract Here, Extract to folder, Add to archive)",
     shellMenuHint: 'On Windows 11 these appear under "Show more options".',
+    menuChecking: "Checking the Windows 11 menu…",
+    menuActive: "Windows 11 menu: active",
+    menuMissing: "Windows 11 menu: not registered",
+    menuRepair: "Register now",
+    menuStateHint:
+      "The Windows 11 menu needs the package certificate trusted in a Local Computer store, which asks for administrator rights once.",
+    menuFixed: "Windows 11 menu: registering…",
     close: "Close",
     components: "Open-source components",
     opened: "Opened",
@@ -90,6 +97,13 @@ const STRINGS = {
     settings: "الإعدادات",
     shellMenu: "إدخالات زر الفأرة الأيمن في المستكشف (استخراج هنا، استخراج إلى مجلد، إضافة إلى أرشيف)",
     shellMenuHint: "في ويندوز 11 تظهر تحت «خيارات أخرى».",
+    menuChecking: "جارٍ فحص قائمة ويندوز 11…",
+    menuActive: "قائمة ويندوز 11: مفعّلة",
+    menuMissing: "قائمة ويندوز 11: غير مسجّلة",
+    menuRepair: "سجّل الآن",
+    menuStateHint:
+      "تحتاج قائمة ويندوز 11 إلى شهادة الحزمة موثوقة في مخزن «الكمبيوتر المحلي»، وهذا يطلب صلاحيات المسؤول مرة واحدة.",
+    menuFixed: "قائمة ويندوز 11: جارٍ التسجيل…",
     close: "إغلاق",
     components: "مكوّنات مفتوحة المصدر",
     opened: "تم الفتح",
@@ -301,6 +315,17 @@ async function createArchive() {
   }
 }
 
+async function refreshMenuState() {
+  let registered = false;
+  try {
+    registered = await invoke("menu_registered");
+  } catch (error) {
+    registered = false;
+  }
+  el("menu-state-text").textContent = registered ? t("menuActive") : t("menuMissing");
+  el("btn-register-menu").hidden = registered;
+}
+
 /* ---------- shell verbs ---------- */
 
 async function runStartupVerb(verb) {
@@ -404,6 +429,17 @@ function wire() {
   el("btn-settings").addEventListener("click", async () => {
     el("shell-menu").checked = await invoke("shell_menu_enabled");
     el("dlg-settings").showModal();
+    await refreshMenuState();
+  });
+
+  el("btn-register-menu").addEventListener("click", async () => {
+    el("menu-state-text").textContent = t("menuFixed");
+    try {
+      await invoke("register_menu");
+    } catch (error) {
+      setStatus(String(error));
+    }
+    await refreshMenuState();
   });
 
   el("shell-menu").addEventListener("change", async (event) => {

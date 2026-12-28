@@ -142,6 +142,12 @@
           <span data-i18n="shellMenu">Explorer right-click entries (Extract Here, Extract to folder, Add to archive)</span>
         </label>
         <p class="hint" data-i18n="shellMenuHint">On Windows 11 these appear under "Show more options".</p>
+
+        <div class="menu-state">
+          <span id="menu-state-text" class="state" data-i18n="menuChecking">Checking the Windows 11 menu…</span>
+          <button id="btn-register-menu" class="tb" type="button" data-i18n="menuRepair">Register now</button>
+        </div>
+        <p class="hint" data-i18n="menuStateHint">The Windows 11 menu needs the package certificate trusted in a Local Computer store, which asks for administrator rights once.</p>
         <menu class="dialog-actions">
           <button value="close" class="tb accent" data-i18n="close">Close</button>
         </menu>

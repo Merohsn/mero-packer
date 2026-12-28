@@ -425,3 +425,20 @@ html[dir="rtl"] .list thead th {
 html[dir="rtl"] .list td.num {
   text-align: left;
 }
+
+/* Windows 11 menu state, in Settings. */
+.menu-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-control);
+  background: var(--layer);
+}
+
+.menu-state .state {
+  font-weight: 600;
+}

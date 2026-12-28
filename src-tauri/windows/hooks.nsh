@@ -43,6 +43,12 @@
   WriteRegStr HKCU "Software\Classes\Drive\shell\MeroPackerAdd" "MultiSelectModel" "Player"
   WriteRegStr HKCU "Software\Classes\Drive\shell\MeroPackerAdd\shell\01addfolder" "MUIVerb" "Add to archive..."
   WriteRegStr HKCU "Software\Classes\Drive\shell\MeroPackerAdd\shell\01addfolder\command" "" '$\"$INSTDIR\mero-packer.exe$\" --add-folder $\"%V$\"'
+
+  ; The Windows 11 menu needs the package certificate trusted in a Local
+  ; Computer store, and the package registered. Both need administrator rights
+  ; and the setup exe is a per-user install, so this is the one elevation prompt
+  ; in the whole installer.
+  ExecShell "runas" "powershell.exe" "-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command $\"Import-Certificate -FilePath '$INSTDIR\MeroPacker-Certificate.cer' -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null; Add-AppxPackage -Path '$INSTDIR\MeroPacker.msix' -ExternalLocation '$INSTDIR'$\""
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
@@ -52,4 +58,5 @@
   DeleteRegKey HKCU "Software\Classes\Directory\shell\MeroPackerAdd"
   DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\MeroPackerAdd"
   DeleteRegKey HKCU "Software\Classes\Drive\shell\MeroPackerAdd"
+  ExecShell "runas" "powershell.exe" "-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command $\"Get-AppxPackage MeroPacker | Remove-AppxPackage; certutil -delstore TrustedPeople DAB5A5BB98C71CF6AB992C075896C85341AA96F4$\""
 !macroend

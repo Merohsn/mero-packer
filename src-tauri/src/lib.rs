@@ -121,6 +121,16 @@ fn set_shell_menu(enabled: bool) -> Result<bool, String> {
 }
 
 #[tauri::command]
+fn menu_registered() -> bool {
+    identity::registered()
+}
+
+#[tauri::command]
+fn register_menu() -> Result<bool, String> {
+    identity::repair().map(|_| true).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn reveal(path: String) -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -222,12 +232,6 @@ pub fn run() {
             // off in Settings.
             if let Ok(exe) = std::env::current_exe() {
                 let _ = shell_verbs::ensure(&exe);
-                if let Some(directory) = exe.parent() {
-                    // Package identity for the Windows 11 context menu. Runs
-                    // once per version; a failure just means the menu waits
-                    // for the next launch.
-                    let _ = identity::ensure(directory);
-                }
             }
             Ok(())
         })
@@ -238,6 +242,8 @@ pub fn run() {
             create_archive,
             shell_menu_enabled,
             set_shell_menu,
+            menu_registered,
+            register_menu,
             reveal,
             sibling_folder,
             app_info

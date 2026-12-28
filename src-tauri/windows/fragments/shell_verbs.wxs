@@ -113,4 +113,38 @@
       </Component>
     </DirectoryRef>
   </Fragment>
+
+  <!--
+    Package identity for the Windows 11 context menu.
+
+    The certificate has to be trusted in a Local Computer store: the package
+    installer does not look at user certificate stores at all, which is what
+    produced CERT_E_CHAINING (0x800B010A) when it was imported per user. The MSI
+    already runs elevated, so both steps are silent here.
+  -->
+  <Fragment>
+    <CustomAction Id="MeroPackerTrustCertificate"
+                  Directory="INSTALLDIR"
+                  ExeCommand="&quot;[SystemFolder]certutil.exe&quot; -addstore -f TrustedPeople &quot;[INSTALLDIR]MeroPacker-Certificate.cer&quot;"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="MeroPackerRegisterPackage"
+                  Directory="INSTALLDIR"
+                  ExeCommand="&quot;[SystemFolder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command &quot;Add-AppxPackage -Path '[INSTALLDIR]MeroPacker.msix' -ExternalLocation '[INSTALLDIR]'&quot;"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="MeroPackerRemovePackage"
+                  Directory="INSTALLDIR"
+                  ExeCommand="&quot;[SystemFolder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command &quot;Get-AppxPackage MeroPacker | Remove-AppxPackage&quot;"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="MeroPackerUntrustCertificate"
+                  Directory="INSTALLDIR"
+                  ExeCommand="&quot;[SystemFolder]certutil.exe&quot; -delstore TrustedPeople DAB5A5BB98C71CF6AB992C075896C85341AA96F4"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="MeroPackerTrustCertificate" After="InstallFiles">NOT Installed</Custom>
+      <Custom Action="MeroPackerRegisterPackage" After="MeroPackerTrustCertificate">NOT Installed</Custom>
+      <Custom Action="MeroPackerRemovePackage" After="InstallFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+      <Custom Action="MeroPackerUntrustCertificate" After="MeroPackerRemovePackage">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
+  </Fragment>
 </Wix>

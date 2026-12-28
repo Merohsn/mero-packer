@@ -5,68 +5,37 @@
 //! small "sparse" package shipped next to the exe (MeroPacker.msix): it carries
 //! no files of its own, it points back at this folder.
 //!
-//! Registering it is a per-user action, so the app does it itself the first
-//! time it runs after an install or an update, instead of asking for elevation
-//! or a manual step. The certificate that signs the package has to be trusted
-//! first, which is why it is imported into the current user's TrustedPeople
-//! store in the same step.
+//! Registering it needs the package certificate trusted in a Local Computer
+//! store - the package installer ignores user certificate stores entirely, so a
+//! per-user import fails with CERT_E_CHAINING (0x800B010A). That needs
+//! administrator rights, which is why the installers do it and the app only
+//! reports the state and offers a repair that asks for elevation.
 
 #[cfg(windows)]
-pub use imp::ensure;
+pub use imp::{registered, repair};
 
 #[cfg(not(windows))]
-pub use stub::ensure;
+pub use stub::{registered, repair};
 
 #[cfg(windows)]
 mod imp {
     use std::io;
     use std::os::windows::process::CommandExt;
-    use std::path::Path;
+    use std::path::PathBuf;
     use std::process::Command;
 
-    use winreg::enums::HKEY_CURRENT_USER;
-    use winreg::RegKey;
-
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    const MARKER_KEY: &str = r"Software\Mero Packer";
-    const MARKER_NAME: &str = "Identity";
 
-    fn already_done(version: &str) -> bool {
-        RegKey::predef(HKEY_CURRENT_USER)
-            .open_subkey(MARKER_KEY)
-            .and_then(|key| key.get_value::<String, _>(MARKER_NAME))
-            .map(|value| value == version)
-            .unwrap_or(false)
+    fn install_directory() -> PathBuf {
+        std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(|parent| parent.to_path_buf()))
+            .unwrap_or_default()
     }
 
-    fn record(version: &str) -> io::Result<()> {
-        let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(MARKER_KEY)?;
-        key.set_value(MARKER_NAME, &version.to_string())
-    }
-
-    /// Register the identity package once per version. Errors are returned so
-    /// the caller can leave the marker unset and try again next launch.
-    pub fn ensure(directory: &Path) -> io::Result<()> {
-        let version = env!("CARGO_PKG_VERSION");
-        let package = directory.join("MeroPacker.msix");
-        let certificate = directory.join("MeroPacker-Certificate.cer");
-        if !package.exists() || !certificate.exists() {
-            return Ok(());
-        }
-        if already_done(version) {
-            return Ok(());
-        }
-
-        let script = format!(
-            "$ErrorActionPreference='Stop'; \
-             Import-Certificate -FilePath '{cert}' -CertStoreLocation Cert:\\CurrentUser\\TrustedPeople | Out-Null; \
-             Add-AppxPackage -Path '{package}' -ExternalLocation '{dir}'",
-            cert = certificate.display(),
-            package = package.display(),
-            dir = directory.display(),
-        );
-
-        let status = Command::new("powershell.exe")
+    /// Whether this user has the identity package registered.
+    pub fn registered() -> bool {
+        let output = Command::new("powershell.exe")
             .args([
                 "-NoLogo",
                 "-NoProfile",
@@ -76,24 +45,62 @@ mod imp {
                 "-ExecutionPolicy",
                 "Bypass",
                 "-Command",
-                &script,
+                "(Get-AppxPackage MeroPacker).Name",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+
+        match output {
+            Ok(result) => String::from_utf8_lossy(&result.stdout).contains("MeroPacker"),
+            Err(_) => false,
+        }
+    }
+
+    /// Trust the certificate and register the package, asking for elevation
+    /// once. Used by the Settings repair button and by anyone who installed
+    /// without letting the installer do it.
+    pub fn repair() -> io::Result<()> {
+        let directory = install_directory();
+        let script = format!(
+            "$ErrorActionPreference='Stop'; \
+             Import-Certificate -FilePath '{dir}MeroPacker-Certificate.cer' -CertStoreLocation Cert:\\LocalMachine\\TrustedPeople | Out-Null; \
+             Add-AppxPackage -Path '{dir}MeroPacker.msix' -ExternalLocation '{dir}'",
+            dir = directory.display(),
+        );
+        // runas raises the UAC prompt; the shell decides the rest.
+        let status = Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                &format!(
+                    "Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-Command','{}'",
+                    script.replace('\'', "''")
+                ),
             ])
             .creation_flags(CREATE_NO_WINDOW)
             .status()?;
-
         if status.success() {
-            record(version)?;
+            Ok(())
+        } else {
+            Err(io::Error::new(io::ErrorKind::Other, "the repair was declined"))
         }
-        Ok(())
     }
 }
 
 #[cfg(not(windows))]
 mod stub {
     use std::io;
-    use std::path::Path;
 
-    pub fn ensure(_directory: &Path) -> io::Result<()> {
-        Ok(())
+    pub fn registered() -> bool {
+        false
+    }
+
+    pub fn repair() -> io::Result<()> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "the Windows 11 menu is a Windows feature",
+        ))
     }
 }
