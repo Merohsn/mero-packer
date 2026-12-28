@@ -125,9 +125,16 @@ fn menu_registered() -> bool {
     identity::registered()
 }
 
+/// Run the registration and hand back exactly what it wrote down, so the
+/// Settings page can show the real failure instead of a silent retry.
 #[tauri::command]
-fn register_menu() -> Result<bool, String> {
-    identity::repair().map(|_| true).map_err(|e| e.to_string())
+fn register_menu() -> Result<String, String> {
+    identity::repair()
+}
+
+#[tauri::command]
+fn menu_log_path() -> String {
+    identity::log_path().to_string_lossy().to_string()
 }
 
 #[tauri::command]
@@ -244,6 +251,7 @@ pub fn run() {
             set_shell_menu,
             menu_registered,
             register_menu,
+            menu_log_path,
             reveal,
             sibling_folder,
             app_info

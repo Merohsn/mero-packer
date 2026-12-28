@@ -597,3 +597,19 @@ dialog.settings {
 .group .check {
   margin-top: 6px;
 }
+
+.log {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  max-height: 200px;
+  overflow: auto;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-control);
+  background: var(--layer);
+  color: var(--text);
+  font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

@@ -538,10 +538,14 @@ function wire() {
 
   el("btn-register-menu").addEventListener("click", async () => {
     el("menu-state-text").textContent = t("menuFixed");
+    el("menu-log").hidden = true;
     try {
-      await invoke("register_menu");
+      const report = await invoke("register_menu");
+      el("menu-log").textContent = report;
+      el("menu-log").hidden = false;
     } catch (error) {
-      setStatus(String(error));
+      el("menu-log").textContent = String(error);
+      el("menu-log").hidden = false;
     }
     await refreshMenuState();
   });

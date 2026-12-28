@@ -99,6 +99,31 @@ jobs:
             "$($_.Name)  $($_.Length) bytes  $((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())"
           }
 
+
+      # Installs the MSI on the runner and reports what the install actually did:
+      # whether the certificate reached LocalMachine\TrustedPeople, whether the
+      # package registered, and whether the custom actions ran at all. It never
+      # fails the build; it is here to turn a silent install into evidence.
+      - name: Smoke test the installer
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $msi = "dist/MeroPacker-$($conf.version)-x64.msi"
+          $log = "dist/install.log"
+          $p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList "/i","`"$msi`"","/qn","/l*v","`"$log`""
+          "install exit code: $($p.ExitCode)"
+          $cert = Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object { $_.Subject -eq 'CN=Mero Packer' }
+          "certificate in LocalMachine\TrustedPeople: $([bool]$cert)"
+          $pkg = Get-AppxPackage MeroPacker
+          "package registered: $([bool]$pkg) $($pkg.PackageFullName)"
+          if (Test-Path 'C:\ProgramData\Mero Packer\identity.log') {
+            "--- identity log"
+            Get-Content 'C:\ProgramData\Mero Packer\identity.log'
+          } else { "no identity log written by the installer" }
+          "--- custom action lines from the install log"
+          Select-String -Path $log -Pattern 'MeroPackerTrustCertificate|MeroPackerRegisterPackage|CustomAction' | Select-Object -First 20 | ForEach-Object { $_.Line }
+
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:
