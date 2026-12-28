@@ -112,7 +112,6 @@
 
       </Component>
     </DirectoryRef>
-  </Fragment>
 
   <!--
     Package identity for the Windows 11 context menu.
@@ -122,7 +121,6 @@
     produced CERT_E_CHAINING (0x800B010A) when it was imported per user. The MSI
     already runs elevated, so both steps are silent here.
   -->
-  <Fragment>
     <CustomAction Id="MeroPackerTrustCertificate"
                   Directory="INSTALLDIR"
                   ExeCommand="&quot;[SystemFolder]certutil.exe&quot; -addstore -f TrustedPeople &quot;[INSTALLDIR]MeroPacker-Certificate.cer&quot;"
@@ -147,4 +145,5 @@
       <Custom Action="MeroPackerUntrustCertificate" After="MeroPackerRemovePackage">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
     </InstallExecuteSequence>
   </Fragment>
+
 </Wix>
