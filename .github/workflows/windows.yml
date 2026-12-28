@@ -1,0 +1,52 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build installers
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Test the archive engine
+        run: cargo test -p mero-archive
+
+      - name: Build MSI and setup.exe
+        run: npx --yes @tauri-apps/cli@^2 build --bundles msi,nsis
+
+      - name: Name the release assets
+        shell: pwsh
+        run: |
+          $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $version = $conf.version
+          New-Item -ItemType Directory -Force dist | Out-Null
+
+          $msi = Get-ChildItem target/release/bundle/msi/*.msi | Select-Object -First 1
+          $exe = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
+
+          Copy-Item $msi.FullName "dist/MeroPacker-$version-x64.msi"
+          Copy-Item $exe.FullName "dist/MeroPacker-Setup-$version.exe"
+
+          Get-ChildItem dist | ForEach-Object {
+            "$($_.Name)  $($_.Length) bytes  $((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())"
+          }
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: MeroPacker-installers
+          path: dist/*
+          if-no-files-found: error

@@ -1,0 +1,27 @@
+[package]
+name = "mero-archive"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+rars = "0.13"
+sevenz-rust2 = "0.30"
+zip = { version = "9", default-features = false, features = [
+  "deflate",
+  "deflate64",
+  "bzip2",
+  "zstd",
+  "xz",
+  "lzma",
+  "ppmd",
+  "aes-crypto",
+] }
+tar = "0.4"
+flate2 = "1"
+bzip2 = "0.6"
+xz2 = "0.1"
+zstd = "0.14"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Mero Packer",
+  "version": "0.1.0",
+  "identifier": "com.mero.packer",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Mero Packer",
+        "width": 1120,
+        "height": 720,
+        "minWidth": 860,
+        "minHeight": 520,
+        "resizable": true,
+        "center": true,
+        "dragDropEnabled": true,
+        "windowEffects": {
+          "effects": [
+            "mica"
+          ],
+          "state": "active"
+        }
+      }
+    ],
+    "security": {
+      "csp": null
+    },
+    "withGlobalTauri": true
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "msi",
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "publisher": "Amr Hassan",
+    "copyright": "Copyright (c) 2026 Amr Hassan",
+    "category": "Utility",
+    "shortDescription": "Archive manager for Windows",
+    "longDescription": "Mero Packer opens 7z, zip, rar and tar archives, extracts them, and creates 7z, zip and tar archives. Explorer right-click entries for Extract Here, Extract to folder and Add to archive.",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
+      "wix": {
+        "language": "en-US"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "English",
+          "Arabic"
+        ],
+        "displayLanguageSelector": false
+      }
+    }
+  }
+}
