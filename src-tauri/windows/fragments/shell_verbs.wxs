@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Explorer right-click entries for Mero Packer, written for the installing user
+  at install time so they are there before the app is ever launched.
+
+  These are the same keys the app writes itself (src-tauri/src/shell_verbs.rs):
+  plain per-user registry verbs, no shell extension DLL and nothing to sign, so
+  on Windows 11 they appear under "Show more options". The app's Settings toggle
+  removes them again.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="TARGETDIR">
+      <Component Id="MeroPackerShellVerbs" Guid="*">
+
+        <RegistryKey Root="HKCU" Key="Software\Classes\*\shell\MeroPackerExtract" Action="createAndRemoveOnUninstall">
+          <RegistryValue Type="string" Name="MUIVerb" Value="Mero Packer" KeyPath="yes" />
+          <RegistryValue Type="string" Name="Icon" Value="&quot;[INSTALLDIR]mero-packer.exe&quot;,0" />
+          <RegistryValue Type="string" Name="MultiSelectModel" Value="Player" />
+          <RegistryValue Type="string" Name="AppliesTo" Value="System.FileExtension:=.7z OR System.FileExtension:=.zip OR System.FileExtension:=.zipx OR System.FileExtension:=.rar OR System.FileExtension:=.tar OR System.FileExtension:=.gz OR System.FileExtension:=.tgz OR System.FileExtension:=.bz2 OR System.FileExtension:=.xz OR System.FileExtension:=.zst" />
+          <RegistryKey Key="shell">
+            <RegistryKey Key="01extracthere">
+              <RegistryValue Type="string" Name="MUIVerb" Value="Extract Here" />
+              <RegistryKey Key="command">
+                <RegistryValue Type="string" Value="&quot;[INSTALLDIR]mero-packer.exe&quot; --extract-here &quot;%1&quot;" />
+              </RegistryKey>
+            </RegistryKey>
+            <RegistryKey Key="02extractto">
+              <RegistryValue Type="string" Name="MUIVerb" Value="Extract to folder" />
+              <RegistryKey Key="command">
+                <RegistryValue Type="string" Value="&quot;[INSTALLDIR]mero-packer.exe&quot; --extract-to &quot;%1&quot;" />
+              </RegistryKey>
+            </RegistryKey>
+          </RegistryKey>
+        </RegistryKey>
+
+        <RegistryKey Root="HKCU" Key="Software\Classes\Directory\shell\MeroPackerExtract" Action="createAndRemoveOnUninstall">
+          <RegistryValue Type="string" Name="MUIVerb" Value="Mero Packer" />
+          <RegistryValue Type="string" Name="Icon" Value="&quot;[INSTALLDIR]mero-packer.exe&quot;,0" />
+          <RegistryValue Type="string" Name="MultiSelectModel" Value="Player" />
+          <RegistryKey Key="shell">
+            <RegistryKey Key="01extracthere">
+              <RegistryValue Type="string" Name="MUIVerb" Value="Extract Here" />
+              <RegistryKey Key="command">
+                <RegistryValue Type="string" Value="&quot;[INSTALLDIR]mero-packer.exe&quot; --extract-here &quot;%1&quot;" />
+              </RegistryKey>
+            </RegistryKey>
+            <RegistryKey Key="02extractto">
+              <RegistryValue Type="string" Name="MUIVerb" Value="Extract to folder" />
+              <RegistryKey Key="command">
+                <RegistryValue Type="string" Value="&quot;[INSTALLDIR]mero-packer.exe&quot; --extract-to &quot;%1&quot;" />
+              </RegistryKey>
+            </RegistryKey>
+          </RegistryKey>
+        </RegistryKey>
+
+        <RegistryKey Root="HKCU" Key="Software\Classes\*\shell\MeroPackerAdd" Action="createAndRemoveOnUninstall">
+          <RegistryValue Type="string" Name="MUIVerb" Value="Mero Packer" />
+          <RegistryValue Type="string" Name="Icon" Value="&quot;[INSTALLDIR]mero-packer.exe&quot;,0" />
+          <RegistryValue Type="string" Name="MultiSelectModel" Value="Player" />
+          <RegistryKey Key="shell">
+            <RegistryKey Key="01add">
+              <RegistryValue Type="string" Name="MUIVerb" Value="Add to archive..." />
+              <RegistryKey Key="command">
+                <RegistryValue Type="string" Value="&quot;[INSTALLDIR]mero-packer.exe&quot; --add &quot;%1&quot;" />
+              </RegistryKey>
+            </RegistryKey>
+          </RegistryKey>
+        </RegistryKey>
+
+        <RegistryKey Root="HKCU" Key="Software\Classes\Directory\shell\MeroPackerAdd" Action="createAndRemoveOnUninstall">
+          <RegistryValue Type="string" Name="MUIVerb" Value="Mero Packer" />
+          <RegistryValue Type="string" Name="Icon" Value="&quot;[INSTALLDIR]mero-packer.exe&quot;,0" />
+          <RegistryValue Type="string" Name="MultiSelectModel" Value="Player" />
+          <RegistryKey Key="shell">
+            <RegistryKey Key="01add">
+              <RegistryValue Type="string" Name="MUIVerb" Value="Add to archive..." />
+              <RegistryKey Key="command">
+                <RegistryValue Type="string" Value="&quot;[INSTALLDIR]mero-packer.exe&quot; --add &quot;%1&quot;" />
+              </RegistryKey>
+            </RegistryKey>
+          </RegistryKey>
+        </RegistryKey>
+
+        <RegistryKey Root="HKCU" Key="Software\Classes\Directory\Background\shell\MeroPackerAdd" Action="createAndRemoveOnUninstall">
+          <RegistryValue Type="string" Name="MUIVerb" Value="Mero Packer" />
+          <RegistryValue Type="string" Name="Icon" Value="&quot;[INSTALLDIR]mero-packer.exe&quot;,0" />
+          <RegistryValue Type="string" Name="MultiSelectModel" Value="Player" />
+          <RegistryKey Key="shell">
+            <RegistryKey Key="01addfolder">
+              <RegistryValue Type="string" Name="MUIVerb" Value="Add to archive..." />
+              <RegistryKey Key="command">
+                <RegistryValue Type="string" Value="&quot;[INSTALLDIR]mero-packer.exe&quot; --add-folder &quot;%V&quot;" />
+              </RegistryKey>
+            </RegistryKey>
+          </RegistryKey>
+        </RegistryKey>
+
+        <RegistryKey Root="HKCU" Key="Software\Classes\Drive\shell\MeroPackerAdd" Action="createAndRemoveOnUninstall">
+          <RegistryValue Type="string" Name="MUIVerb" Value="Mero Packer" />
+          <RegistryValue Type="string" Name="Icon" Value="&quot;[INSTALLDIR]mero-packer.exe&quot;,0" />
+          <RegistryValue Type="string" Name="MultiSelectModel" Value="Player" />
+          <RegistryKey Key="shell">
+            <RegistryKey Key="01addfolder">
+              <RegistryValue Type="string" Name="MUIVerb" Value="Add to archive..." />
+              <RegistryKey Key="command">
+                <RegistryValue Type="string" Value="&quot;[INSTALLDIR]mero-packer.exe&quot; --add-folder &quot;%V&quot;" />
+              </RegistryKey>
+            </RegistryKey>
+          </RegistryKey>
+        </RegistryKey>
+
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

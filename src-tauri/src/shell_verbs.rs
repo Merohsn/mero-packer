@@ -6,14 +6,17 @@
 //! needs an IExplorerCommand inside a signed sparse package, which is a later
 //! job.
 //!
-//! Writes stay in the current user's hive, which matches the per-user install
-//! and needs no elevation.
+//! Writes stay in the current user's hive, which needs no elevation. The
+//! installers write the same keys (src-tauri/windows/fragments/shell_verbs.wxs
+//! for the MSI, src-tauri/windows/hooks.nsh for the setup exe), so the entries
+//! are there before the app is first launched. `ensure` covers a second Windows
+//! user on the same machine, who never ran the installer.
 
 #[cfg(windows)]
-pub use imp::{disable, enable, enabled};
+pub use imp::{disable, enable, enabled, ensure, set};
 
 #[cfg(not(windows))]
-pub use stub::{disable, enable, enabled};
+pub use stub::{disable, enable, enabled, ensure, set};
 
 #[cfg(windows)]
 mod imp {
@@ -29,6 +32,11 @@ mod imp {
     const EXTRACT_ON_DIR: &str = r"Software\Classes\Directory\shell\MeroPackerExtract";
     const ADD_ON_BACKGROUND: &str = r"Software\Classes\Directory\Background\shell\MeroPackerAdd";
     const ADD_ON_DRIVE: &str = r"Software\Classes\Drive\shell\MeroPackerAdd";
+
+    /// Set when the user turns the entries off, so a later launch does not put
+    /// them back.
+    const OFF_MARKER_KEY: &str = r"Software\Mero Packer";
+    const OFF_MARKER_NAME: &str = "ShellVerbs";
 
     /// The extract verbs only make sense on something that is an archive. The
     /// Advanced Query Syntax filter hides them everywhere else, so a right
@@ -173,6 +181,51 @@ mod imp {
             .open_subkey(EXTRACT_ON_FILE)
             .is_ok()
     }
+
+    fn set_off_marker(off: bool) -> io::Result<()> {
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        if off {
+            let (key, _) = hkcu.create_subkey(OFF_MARKER_KEY)?;
+            key.set_value(OFF_MARKER_NAME, &"off")?;
+        } else if let Ok(key) = hkcu.open_subkey(OFF_MARKER_KEY) {
+            match key.delete_value(OFF_MARKER_NAME) {
+                Ok(()) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
+    }
+
+    /// Put the entries in place unless they are already there or the user
+    /// turned them off. Called once at startup, which is what covers a Windows
+    /// user who never ran the installer.
+    pub fn ensure(exe: &Path) -> io::Result<()> {
+        if enabled() {
+            return Ok(());
+        }
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        if let Ok(key) = hkcu.open_subkey(OFF_MARKER_KEY) {
+            if let Ok(value) = key.get_value::<String, _>(OFF_MARKER_NAME) {
+                if value == "off" {
+                    return Ok(());
+                }
+            }
+        }
+        enable(exe)
+    }
+
+    /// What the Settings toggle calls: writes or removes the entries and
+    /// records the choice either way.
+    pub fn set(exe: &Path, on: bool) -> io::Result<()> {
+        if on {
+            enable(exe)?;
+            set_off_marker(false)
+        } else {
+            disable()?;
+            set_off_marker(true)
+        }
+    }
 }
 
 #[cfg(not(windows))]
@@ -193,5 +246,16 @@ mod stub {
 
     pub fn enabled() -> bool {
         false
+    }
+
+    pub fn ensure(_exe: &Path) -> io::Result<()> {
+        Ok(())
+    }
+
+    pub fn set(_exe: &Path, _on: bool) -> io::Result<()> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "Explorer verbs are a Windows feature",
+        ))
     }
 }

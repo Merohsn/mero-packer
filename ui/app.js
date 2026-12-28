@@ -309,6 +309,11 @@ async function runStartupVerb(verb) {
   el("verb-detail").textContent = verb.path;
 
   try {
+    if (verb.kind === "open") {
+      el("verb-overlay").hidden = true;
+      await openArchive(verb.path);
+      return;
+    }
     if (verb.kind === "extractHere") {
       const dest = await invoke("sibling_folder", { path: verb.path });
       await invoke("extract_archive", { path: verb.path, dest, only: [], password: null });

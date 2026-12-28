@@ -20,14 +20,25 @@ struct StartupState(Mutex<Option<Verb>>);
 fn parse_verb() -> Option<Verb> {
     let mut args = std::env::args().skip(1);
     let flag = args.next()?;
-    let path = args.next()?;
     let kind = match flag.as_str() {
         "--extract-here" => "extractHere",
         "--extract-to" => "extractTo",
         "--add" => "add",
         "--add-folder" => "addFolder",
-        _ => return None,
+        other => {
+            // A plain path: how Windows launches us from "Open with" and from
+            // the archive association. Anything else that looks like a switch
+            // is not ours to act on.
+            if other.starts_with('-') {
+                return None;
+            }
+            return Some(Verb {
+                kind: "open".to_string(),
+                path: other.to_string(),
+            });
+        }
     };
+    let path = args.next()?;
     Some(Verb {
         kind: kind.to_string(),
         path,
@@ -103,14 +114,10 @@ fn shell_menu_enabled() -> bool {
 
 #[tauri::command]
 fn set_shell_menu(enabled: bool) -> Result<bool, String> {
-    let result = if enabled {
-        std::env::current_exe()
-            .map_err(|e| e.to_string())
-            .and_then(|exe| shell_verbs::enable(&exe).map_err(|e| e.to_string()))
-    } else {
-        shell_verbs::disable().map_err(|e| e.to_string())
-    };
-    result.map(|_| enabled)
+    std::env::current_exe()
+        .map_err(|e| e.to_string())
+        .and_then(|exe| shell_verbs::set(&exe, enabled).map_err(|e| e.to_string()))
+        .map(|_| enabled)
 }
 
 #[tauri::command]
@@ -208,6 +215,16 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(StartupState(Mutex::new(verb)))
+        .setup(|_app| {
+            // The installers write the Explorer entries for the user who ran
+            // them. This covers any other Windows user on the machine, and puts
+            // them back if something removed them, unless the user turned them
+            // off in Settings.
+            if let Ok(exe) = std::env::current_exe() {
+                let _ = shell_verbs::ensure(&exe);
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             get_startup,
             open_archive,
