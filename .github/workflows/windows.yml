@@ -86,7 +86,7 @@ jobs:
 
           $pfx = Join-Path $env:RUNNER_TEMP 'mero-packer.pfx'
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
-          & $signtool sign /fd SHA256 /f $pfx /p $PFX_PASSWORD $msix
+          & $signtool sign /fd SHA256 /f $pfx /p $env:PFX_PASSWORD $msix
           if ($LASTEXITCODE -ne 0) { throw "signtool failed" }
 
           Copy-Item src-tauri/windows/msix/MeroPacker-Certificate.cer "dist/MeroPacker-Certificate.cer"
