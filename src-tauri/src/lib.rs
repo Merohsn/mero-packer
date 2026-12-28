@@ -222,6 +222,12 @@ pub fn run() {
             // off in Settings.
             if let Ok(exe) = std::env::current_exe() {
                 let _ = shell_verbs::ensure(&exe);
+                if let Some(directory) = exe.parent() {
+                    // Package identity for the Windows 11 context menu. Runs
+                    // once per version; a failure just means the menu waits
+                    // for the next launch.
+                    let _ = identity::ensure(directory);
+                }
             }
             Ok(())
         })
@@ -245,4 +251,5 @@ fn main_window(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
     app.get_webview_window("main")
 }
 
+mod identity;
 mod shell_verbs;

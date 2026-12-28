@@ -155,7 +155,9 @@
       }
     ],
     "resources": {
-      "windows/mero-packer-shell.dll": "mero-packer-shell.dll"
+      "windows/mero-packer-shell.dll": "mero-packer-shell.dll",
+      "windows/MeroPacker.msix": "MeroPacker.msix",
+      "windows/MeroPacker-Certificate.cer": "MeroPacker-Certificate.cer"
     }
   }
 }

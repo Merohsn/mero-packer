@@ -39,22 +39,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "the Explorer command DLL did not build" }
           if (!(Test-Path "src-tauri\windows\mero-packer-shell.dll")) { throw "no DLL produced" }
 
-      - name: Build MSI and setup.exe
-        run: npx --yes @tauri-apps/cli@^2 build --bundles msi,nsis
-
-      - name: Name the release assets
-        shell: pwsh
-        run: |
-          $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
-          $version = $conf.version
-          New-Item -ItemType Directory -Force dist | Out-Null
-
-          $msi = Get-ChildItem target/release/bundle/msi/*.msi | Select-Object -First 1
-          $exe = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
-
-          Copy-Item $msi.FullName "dist/MeroPacker-$version-x64.msi"
-          Copy-Item $exe.FullName "dist/MeroPacker-Setup-$version.exe"
-
+      # The identity package has to exist before the app is bundled: it ships
+      # next to the exe so the app can register it on first run.
       - name: Build and sign the identity package
         shell: pwsh
         env:
@@ -90,6 +76,24 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "signtool failed" }
 
           Copy-Item src-tauri/windows/msix/MeroPacker-Certificate.cer "dist/MeroPacker-Certificate.cer"
+          # Bundle them next to the exe, under fixed names the app looks for.
+          Copy-Item $msix "src-tauri/windows/MeroPacker.msix"
+          Copy-Item src-tauri/windows/msix/MeroPacker-Certificate.cer "src-tauri/windows/MeroPacker-Certificate.cer"
+
+      - name: Build MSI and setup.exe
+        run: npx --yes @tauri-apps/cli@^2 build --bundles msi,nsis
+
+      - name: Name the release assets
+        shell: pwsh
+        run: |
+          $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $version = $conf.version
+
+          $msi = Get-ChildItem target/release/bundle/msi/*.msi | Select-Object -First 1
+          $exe = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
+
+          Copy-Item $msi.FullName "dist/MeroPacker-$version-x64.msi"
+          Copy-Item $exe.FullName "dist/MeroPacker-Setup-$version.exe"
 
           Get-ChildItem dist -File | ForEach-Object {
             "$($_.Name)  $($_.Length) bytes  $((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())"
