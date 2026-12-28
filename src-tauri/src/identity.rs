@@ -101,7 +101,7 @@ try {{
   "FAILED" | ForEach-Object {{ $lines.Add($_) }}
   "error: $($_.Exception.Message)" | ForEach-Object {{ $lines.Add($_) }}
   "type: $($_.Exception.GetType().FullName)" | ForEach-Object {{ $lines.Add($_) }}
-  "hresult: 0x{0:X8}" -f $_.Exception.HResult | ForEach-Object {{ $lines.Add($_) }}
+  "hresult: 0x{{0:X8}}" -f $_.Exception.HResult | ForEach-Object {{ $lines.Add($_) }}
   if ($_.ScriptStackTrace) {{ "at: $($_.ScriptStackTrace)" | ForEach-Object {{ $lines.Add($_) }} }}
 }}
 Write-Log
