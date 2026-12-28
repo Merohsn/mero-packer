@@ -33,7 +33,8 @@ crates/engine/       archive engine, no UI, unit-tested on its own
   tests/roundtrip.rs create → list → extract → compare
 src-tauri/           Tauri shell: commands, shell verbs, installer config
 ui/                  the window (plain HTML/CSS/JS, no bundler)
-scripts/make_icons.py  placeholder icon set, stdlib only
+artwork/             Amr's icon drawing, and the sheet that shows the cuts
+scripts/icons_from_artwork.py  builds the .ico (256/48/32/16) from the drawing
 .github/workflows/windows.yml  builds the MSI and setup.exe
 ```
 
