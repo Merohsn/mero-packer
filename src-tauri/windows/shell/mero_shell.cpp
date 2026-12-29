@@ -341,10 +341,11 @@ IFACEMETHODIMP CCommand::EnumSubCommands(IEnumExplorerCommand** commands) {
   std::vector<Verb> verbs;
   switch (verb_) {
     case Verb::MenuFiles:
-      verbs = {Verb::Open, Verb::ExtractHere, Verb::ExtractTo, Verb::Add};
+      verbs = {Verb::Open,      Verb::ExtractHere, Verb::ExtractTo, Verb::AddZip,
+               Verb::AddSevenZ, Verb::AddTar,     Verb::AddTarGz, Verb::ArchiveHere};
       break;
     case Verb::MenuBackground:
-      verbs = {Verb::AddFolder};
+      verbs = {Verb::ArchiveHere};
       break;
     default:
       return E_NOTIMPL;
