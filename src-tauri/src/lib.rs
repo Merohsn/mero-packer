@@ -221,6 +221,40 @@ async fn repair_archive(
     .map_err(|e| e.to_string())
 }
 
+/* ---------- window ---------- */
+
+/// Turn the window into the dialog a shell verb needs: no room for a file
+/// list, no taskbar button, the dialog's own title. The page hides the rest of
+/// its chrome at the same time.
+#[tauri::command]
+fn prepare_dialog_window(
+    window: tauri::WebviewWindow,
+    width: f64,
+    height: f64,
+    title: String,
+) -> Result<(), String> {
+    window.set_resizable(false).map_err(|e| e.to_string())?;
+    window
+        .set_size(tauri::LogicalSize::new(width, height))
+        .map_err(|e| e.to_string())?;
+    window.set_skip_taskbar(true).map_err(|e| e.to_string())?;
+    window.set_title(&title).map_err(|e| e.to_string())?;
+    window.center().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn show_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.show().map_err(|e| e.to_string())
+}
+
+/// End the process. A shell-launched dialog is the whole app, so closing it
+/// closes the app.
+#[tauri::command]
+fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 /* ---------- settings ---------- */
 
 /// %APPDATA%\Mero Packer\settings.json. The Interface page writes here, and
@@ -331,16 +365,33 @@ fn app_info() -> AppInfo {
 pub fn run() {
     let verb = parse_verb();
 
+    // Add, Add folder and Extract to open a dialog and nothing else. Extract
+    // Here shows no window at all.
+    let shell_dialog_launch = verb
+        .as_ref()
+        .map(|verb| matches!(verb.kind.as_str(), "add" | "addFolder" | "extractTo" | "extractHere"))
+        .unwrap_or(false);
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(StartupState(Mutex::new(verb)))
-        .setup(|_app| {
+        .setup(move |app| {
             // The installers write the Explorer entries for the user who ran
             // them. This covers any other Windows user on the machine, and puts
             // them back if something removed them, unless the user turned them
             // off in Settings.
             if let Ok(exe) = std::env::current_exe() {
                 let _ = shell_verbs::ensure(&exe);
+            }
+
+            // The window is created hidden. A plain launch shows it here; a
+            // shell launch leaves it hidden until the page has sized it to the
+            // dialog it is about to show, so nothing flashes and no empty main
+            // window is ever on screen.
+            if !shell_dialog_launch {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                }
             }
             Ok(())
         })
@@ -365,6 +416,9 @@ pub fn run() {
             save_settings,
             set_always_on_top,
             set_window_title,
+            prepare_dialog_window,
+            show_window,
+            quit_app,
             app_info
         ])
         .run(tauri::generate_context!())

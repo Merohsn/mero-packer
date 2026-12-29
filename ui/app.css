@@ -850,3 +850,33 @@ dialog.card.wide {
   flex-direction: column;
   gap: 10px;
 }
+
+
+/* ---------- a shell launch is only the dialog ---------- */
+
+body.dialog-only {
+  background: var(--layer);
+}
+
+body.dialog-only .toolbar,
+body.dialog-only .pathbar,
+body.dialog-only .findbar,
+body.dialog-only .content,
+body.dialog-only .status {
+  display: none;
+}
+
+body.dialog-only dialog.card {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+body.dialog-only dialog::backdrop {
+  background: transparent;
+}

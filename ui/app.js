@@ -287,6 +287,8 @@ const state = {
   settings: { ...DEFAULTS },
   lastDir: null,
   wizard: { step: 1 },
+  dialogMode: false,
+  busy: false,
 };
 
 const el = (id) => document.getElementById(id);
@@ -805,6 +807,7 @@ async function extractArchive({ onlySelected }) {
   const password = el("extract-password").value || state.password || null;
   const only = onlySelected ? [...state.selected] : [];
 
+  state.busy = true;
   el("dlg-extract").close();
   busy();
   try {
@@ -812,6 +815,9 @@ async function extractArchive({ onlySelected }) {
     setStatus(`${t("extracted")} → ${dest}`);
   } catch (error) {
     setStatus(String(error));
+  } finally {
+    state.busy = false;
+    if (state.dialogMode) await invoke("quit_app");
   }
 }
 
@@ -820,10 +826,15 @@ async function createArchive({ out, format, level, password, inputs }) {
   try {
     await invoke("create_archive", { out, format, inputs, level, password: password || null });
     setStatus(`${t("created")}: ${out}`);
+    if (state.dialogMode) {
+      await invoke("quit_app");
+      return true;
+    }
     await openArchive(out);
     return true;
   } catch (error) {
     setStatus(String(error));
+    if (state.dialogMode) await invoke("quit_app");
     return false;
   }
 }
@@ -1110,46 +1121,60 @@ async function wizardNext() {
 
 /* ---------- shell verbs ---------- */
 
-async function runStartupVerb(verb) {
-  el("verb-overlay").hidden = false;
-  el("verb-title").textContent = t("working");
-  el("verb-detail").textContent = verb.path;
+/// A shell launch owns the window: it becomes the dialog, it stays out of the
+/// taskbar, and closing the dialog ends the process.
+async function enterDialogMode(title, width, height) {
+  state.dialogMode = true;
+  document.body.classList.add("dialog-only");
+  await invoke("prepare_dialog_window", { width, height, title });
+}
 
-  try {
-    if (verb.kind === "open") {
-      el("verb-overlay").hidden = true;
-      await openArchive(verb.path);
-      return;
-    }
-    if (verb.kind === "extractHere") {
-      const dest = await invoke("sibling_folder", { path: verb.path });
-      await invoke("extract_archive", { path: verb.path, dest, only: [], password: null });
-    } else if (verb.kind === "extractTo") {
-      const dest = await openDialog({ directory: true, title: t("pickDest") });
-      if (typeof dest === "string") {
-        await invoke("extract_archive", { path: verb.path, dest, only: [], password: null });
-      }
-    } else if (verb.kind === "add") {
-      state.inputs = [verb.path];
-      el("add-source").value = verb.path;
-      el("add-out").value = `${verb.path}.7z`;
-      el("verb-overlay").hidden = true;
-      el("dlg-add").showModal();
-      return;
-    } else if (verb.kind === "addFolder") {
-      state.inputs = [verb.path];
-      el("add-source").value = verb.path;
-      el("add-out").value = `${verb.path.replace(/[\\/]+$/, "")}.7z`;
-      el("verb-overlay").hidden = true;
-      el("dlg-add").showModal();
-      return;
-    }
-  } catch (error) {
-    el("verb-detail").textContent = String(error);
-    setTimeout(() => window.__TAURI__.window.getCurrentWindow().close(), 4000);
+async function runStartupVerb(verb) {
+  if (verb.kind === "open") {
+    await invoke("show_window");
+    await openArchive(verb.path);
     return;
   }
-  window.__TAURI__.window.getCurrentWindow().close();
+
+  // Extract Here has nothing to ask, so it shows a small progress card and
+  // then ends.
+  if (verb.kind === "extractHere") {
+    el("verb-overlay").hidden = false;
+    el("verb-title").textContent = t("working");
+    el("verb-detail").textContent = verb.path;
+    await invoke("show_window");
+    try {
+      const dest = await invoke("sibling_folder", { path: verb.path });
+      await invoke("extract_archive", { path: verb.path, dest, only: [], password: null });
+    } catch (error) {
+      el("verb-detail").textContent = String(error);
+      setTimeout(() => invoke("quit_app"), 5000);
+      return;
+    }
+    await invoke("quit_app");
+    return;
+  }
+
+  if (verb.kind === "extractTo") {
+    await enterDialogMode(t("extractTitle"), 560, 470);
+    el("extract-dest").value = "";
+    el("extract-password").value = "";
+    el("extract-selected").checked = false;
+    // There is no selection to extract, so the checkbox has nothing to mean.
+    el("extract-selected-label").closest("label").hidden = true;
+    el("dlg-extract").showModal();
+    await invoke("show_window");
+    return;
+  }
+
+  if (verb.kind === "add" || verb.kind === "addFolder") {
+    await enterDialogMode(t("addTitle"), 620, 560);
+    state.inputs = [verb.path];
+    el("add-source").value = verb.path;
+    el("add-out").value = `${verb.path.replace(/[\\/]+$/, "")}.7z`;
+    el("dlg-add").showModal();
+    await invoke("show_window");
+  }
 }
 
 /* ---------- settings dialog ---------- */
@@ -1245,6 +1270,12 @@ function wire() {
     el("dlg-add").close();
     await createArchive({ out, format, level, password, inputs: state.inputs });
   });
+
+  for (const id of ["dlg-add", "dlg-extract"]) {
+    el(id).addEventListener("close", () => {
+      if (state.dialogMode && !state.busy) invoke("quit_app");
+    });
+  }
 
   el("btn-test").addEventListener("click", runTest);
   el("test-close").addEventListener("click", () => el("dlg-test").close());

@@ -189,6 +189,25 @@ jobs:
             }
           }
 
+      # What the registered package says its context menu offers. Explorer
+      # builds the menu from this, so the verbs and classes here are the menu.
+      - name: Context menu declared by the package
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $msix = 'C:\Program Files\Mero Packer\MeroPacker.msix'
+          if (!(Test-Path $msix)) { "missing: $msix"; exit 0 }
+          $zip = [IO.Compression.ZipFile]::OpenRead($msix)
+          $entry = $zip.Entries | Where-Object { $_.FullName -eq 'AppxManifest.xml' }
+          $reader = New-Object IO.StreamReader($entry.Open())
+          $text = $reader.ReadToEnd()
+          $reader.Close()
+          $zip.Dispose()
+          "--- classes and verbs"
+          [regex]::Matches($text, '<com:Class[^>]*>|<desktop5:Verb[^>]*>|<desktop5:ItemType[^>]*>') |
+            ForEach-Object { $_.Value -replace '\s+', ' ' }
+
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:

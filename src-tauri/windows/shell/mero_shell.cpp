@@ -5,8 +5,11 @@
 // app with the right flag. Nothing here touches the registry: the package
 // manifest (src-tauri/windows/msix/AppxManifest.xml) is the registration.
 //
-// The four classes are one implementation with a different verb, so the code
-// paths that matter (find the selection, build the command line) exist once.
+// The menu is one "Mero Packer" entry with a submenu. The submenu is built
+// here, in EnumSubCommands, from the verbs the app can actually run from a
+// command line: open, extract here, extract to folder, add to archive. A verb
+// that the app cannot carry out is not offered, and a verb that makes no sense
+// for the selection is hidden by GetState.
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -17,6 +20,8 @@
 
 #include <new>
 #include <string>
+#include <utility>
+#include <vector>
 
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "shell32.lib")
@@ -27,20 +32,24 @@ namespace {
 HMODULE g_module = nullptr;
 volatile LONG g_objects = 0;
 
-// Extract Here
-const CLSID CLSID_ExtractHere =
-    {0x8c3b1f2a, 0x4b7e, 0x4c1d, {0x9a, 0x55, 0x0e, 0x1d, 0x2c, 0x3b, 0x4a, 0x51}};
-// Extract to folder
-const CLSID CLSID_ExtractTo =
-    {0x8c3b1f2a, 0x4b7e, 0x4c1d, {0x9a, 0x55, 0x0e, 0x1d, 0x2c, 0x3b, 0x4a, 0x52}};
-// Add to archive, on a file or a folder
-const CLSID CLSID_AddToArchive =
-    {0x8c3b1f2a, 0x4b7e, 0x4c1d, {0x9a, 0x55, 0x0e, 0x1d, 0x2c, 0x3b, 0x4a, 0x53}};
-// Add to archive, on a folder background
-const CLSID CLSID_AddToArchiveHere =
-    {0x8c3b1f2a, 0x4b7e, 0x4c1d, {0x9a, 0x55, 0x0e, 0x1d, 0x2c, 0x3b, 0x4a, 0x54}};
+// The menu on a file or a folder.
+const CLSID CLSID_MenuFiles =
+    {0x8c3b1f2a, 0x4b7e, 0x4c1d, {0x9a, 0x55, 0x0e, 0x1d, 0x2c, 0x3b, 0x4a, 0x55}};
+// The menu on a folder's background.
+const CLSID CLSID_MenuBackground =
+    {0x8c3b1f2a, 0x4b7e, 0x4c1d, {0x9a, 0x55, 0x0e, 0x1d, 0x2c, 0x3b, 0x4a, 0x56}};
 
-enum class Verb { ExtractHere, ExtractTo, Add, AddFolder };
+enum class Verb {
+  MenuFiles,
+  MenuBackground,
+  Open,
+  ExtractHere,
+  ExtractTo,
+  Add,
+  AddFolder,
+};
+
+bool IsMenu(Verb verb) { return verb == Verb::MenuFiles || verb == Verb::MenuBackground; }
 
 std::wstring ModuleDirectory() {
   wchar_t buffer[MAX_PATH * 4] = {};
@@ -71,20 +80,43 @@ std::wstring FirstSelectedPath(IShellItemArray* items) {
 
 bool IsArchive(const std::wstring& path) {
   static const wchar_t* const kExtensions[] = {
-      L".7z", L".zip", L".zipx", L".rar",  L".tar",
-      L".gz", L".tgz",  L".bz2", L".xz", L".zst"};
+      L".7z",  L".zip", L".zipx", L".rar", L".tar", L".gz",
+      L".tgz", L".bz2", L".xz",   L".zst", L".tar.gz", L".tar.bz2"};
   const wchar_t* extension = PathFindExtensionW(path.c_str());
   if (!extension || !*extension) return false;
   for (const wchar_t* candidate : kExtensions) {
     if (_wcsicmp(extension, candidate) == 0) return true;
   }
+  // .tar.gz and friends have two dots; PathFindExtension only sees the last.
+  const size_t dot = path.find_last_of(L'.');
+  if (dot != std::wstring::npos) {
+    const size_t previous = path.find_last_of(L'.', dot - 1);
+    if (previous != std::wstring::npos) {
+      const std::wstring doubleExtension = path.substr(previous);
+      for (const wchar_t* candidate : kExtensions) {
+        if (_wcsicmp(doubleExtension.c_str(), candidate) == 0) return true;
+      }
+    }
+  }
   return false;
 }
 
+class CEnumCommands;
+
 class CCommand final : public IExplorerCommand {
  public:
-  explicit CCommand(Verb verb) : verb_(verb) { InterlockedIncrement(&g_objects); }
-  ~CCommand() { InterlockedDecrement(&g_objects); }
+  CCommand(Verb verb, IShellItemArray* items) : verb_(verb) {
+    if (items) {
+      items_ = items;
+      items_->AddRef();
+    }
+    InterlockedIncrement(&g_objects);
+  }
+
+  ~CCommand() {
+    if (items_) items_->Release();
+    InterlockedDecrement(&g_objects);
+  }
 
   IFACEMETHODIMP QueryInterface(REFIID riid, void** result) override {
     if (!result) return E_POINTER;
@@ -130,20 +162,37 @@ class CCommand final : public IExplorerCommand {
   IFACEMETHODIMP GetState(IShellItemArray* items, BOOL, EXPCMDSTATE* state) override {
     if (!state) return E_POINTER;
     *state = ECS_ENABLED;
-    // The extract commands only make sense on something that is an archive, so
-    // they stay out of the menu for a photo or a text file.
-    if (verb_ == Verb::ExtractHere || verb_ == Verb::ExtractTo) {
-      const std::wstring path = FirstSelectedPath(items);
-      if (path.empty() || !IsArchive(path)) *state = ECS_HIDDEN;
+
+    // The menu itself is always offered. Inside it, the verbs that only work on
+    // an archive stay out of the way for anything that is not one, so the menu
+    // never offers "Extract Here" on a Word document.
+    switch (verb_) {
+      case Verb::Open:
+      case Verb::ExtractHere:
+      case Verb::ExtractTo: {
+        const std::wstring path = FirstSelectedPath(items ? items : items_);
+        if (path.empty() || !IsArchive(path)) *state = ECS_HIDDEN;
+        break;
+      }
+      default:
+        break;
     }
     return S_OK;
   }
 
   IFACEMETHODIMP Invoke(IShellItemArray* items, IBindCtx*) override {
-    const std::wstring path = FirstSelectedPath(items);
+    if (IsMenu(verb_)) return S_OK;
+
+    const std::wstring path = FirstSelectedPath(items ? items : items_);
     if (path.empty()) return E_INVALIDARG;
+
     const std::wstring exe = ExePath();
-    const std::wstring arguments = std::wstring(Flag()) + L" \"" + path + L"\"";
+    std::wstring arguments = Flag();
+    if (!arguments.empty()) arguments += L' ';
+    arguments += L'"';
+    arguments += path;
+    arguments += L'"';
+
     const HINSTANCE launched =
         ShellExecuteW(nullptr, L"open", exe.c_str(), arguments.c_str(), nullptr, SW_SHOWNORMAL);
     return reinterpret_cast<INT_PTR>(launched) > 32 ? S_OK : E_FAIL;
@@ -151,18 +200,18 @@ class CCommand final : public IExplorerCommand {
 
   IFACEMETHODIMP GetFlags(EXPCMDFLAGS* flags) override {
     if (!flags) return E_POINTER;
-    *flags = ECF_DEFAULT;
+    *flags = IsMenu(verb_) ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
     return S_OK;
   }
 
-  IFACEMETHODIMP EnumSubCommands(IEnumExplorerCommand** commands) override {
-    if (commands) *commands = nullptr;
-    return E_NOTIMPL;
-  }
+  IFACEMETHODIMP EnumSubCommands(IEnumExplorerCommand** commands) override;
 
  private:
   const wchar_t* Title() const {
     switch (verb_) {
+      case Verb::MenuFiles:
+      case Verb::MenuBackground: return L"Mero Packer";
+      case Verb::Open: return L"Open with Mero Packer";
       case Verb::ExtractHere: return L"Extract Here";
       case Verb::ExtractTo: return L"Extract to folder";
       case Verb::Add:
@@ -173,17 +222,131 @@ class CCommand final : public IExplorerCommand {
 
   const wchar_t* Flag() const {
     switch (verb_) {
+      case Verb::Open: return L"";
       case Verb::ExtractHere: return L"--extract-here";
       case Verb::ExtractTo: return L"--extract-to";
       case Verb::Add: return L"--add";
       case Verb::AddFolder: return L"--add-folder";
+      default: return L"";
     }
-    return L"--extract-here";
   }
 
   LONG refs_ = 1;
   Verb verb_;
+  IShellItemArray* items_ = nullptr;
+
+  friend class CEnumCommands;
 };
+
+class CEnumCommands final : public IEnumExplorerCommand {
+ public:
+  CEnumCommands(std::vector<Verb> verbs, IShellItemArray* items)
+      : verbs_(std::move(verbs)), items_(items) {
+    if (items_) items_->AddRef();
+    InterlockedIncrement(&g_objects);
+  }
+
+  ~CEnumCommands() {
+    if (items_) items_->Release();
+    InterlockedDecrement(&g_objects);
+  }
+
+  IFACEMETHODIMP QueryInterface(REFIID riid, void** result) override {
+    if (!result) return E_POINTER;
+    *result = nullptr;
+    if (IsEqualIID(riid, IID_IUnknown) || IsEqualIID(riid, __uuidof(IEnumExplorerCommand))) {
+      *result = static_cast<IEnumExplorerCommand*>(this);
+    }
+    if (!*result) return E_NOINTERFACE;
+    AddRef();
+    return S_OK;
+  }
+
+  IFACEMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&refs_); }
+
+  IFACEMETHODIMP_(ULONG) Release() override {
+    const ULONG left = InterlockedDecrement(&refs_);
+    if (left == 0) delete this;
+    return left;
+  }
+
+  IFACEMETHODIMP Next(ULONG count, IExplorerCommand** commands, ULONG* fetched) override {
+    if (!commands) return E_POINTER;
+    if (fetched) *fetched = 0;
+
+    ULONG written = 0;
+    while (written < count && index_ < verbs_.size()) {
+      CCommand* command = new (std::nothrow) CCommand(verbs_[index_], items_);
+      if (!command) return E_OUTOFMEMORY;
+
+      IExplorerCommand* exposed = nullptr;
+      const HRESULT created =
+          command->QueryInterface(IID_IExplorerCommand, reinterpret_cast<void**>(&exposed));
+      command->Release();
+      if (FAILED(created)) return created;
+
+      commands[written] = exposed;
+      ++written;
+      ++index_;
+    }
+
+    if (fetched) *fetched = written;
+    return written == count ? S_OK : S_FALSE;
+  }
+
+  IFACEMETHODIMP Skip(ULONG count) override {
+    index_ += count;
+    return index_ < verbs_.size() ? S_OK : S_FALSE;
+  }
+
+  IFACEMETHODIMP Reset() override {
+    index_ = 0;
+    return S_OK;
+  }
+
+  IFACEMETHODIMP Clone(IEnumExplorerCommand** clone) override {
+    if (!clone) return E_POINTER;
+    *clone = nullptr;
+
+    CEnumCommands* copy = new (std::nothrow) CEnumCommands(verbs_, items_);
+    if (!copy) return E_OUTOFMEMORY;
+    copy->index_ = index_;
+    const HRESULT created =
+        copy->QueryInterface(IID_IEnumExplorerCommand, reinterpret_cast<void**>(clone));
+    copy->Release();
+    return created;
+  }
+
+ private:
+  LONG refs_ = 1;
+  std::vector<Verb> verbs_;
+  size_t index_ = 0;
+  IShellItemArray* items_ = nullptr;
+};
+
+IFACEMETHODIMP CCommand::EnumSubCommands(IEnumExplorerCommand** commands) {
+  if (!commands) return E_POINTER;
+  *commands = nullptr;
+
+  std::vector<Verb> verbs;
+  switch (verb_) {
+    case Verb::MenuFiles:
+      verbs = {Verb::Open, Verb::ExtractHere, Verb::ExtractTo, Verb::Add};
+      break;
+    case Verb::MenuBackground:
+      verbs = {Verb::AddFolder};
+      break;
+    default:
+      return E_NOTIMPL;
+  }
+
+  CEnumCommands* enumerator = new (std::nothrow) CEnumCommands(verbs, items_);
+  if (!enumerator) return E_OUTOFMEMORY;
+  const HRESULT created = enumerator->QueryInterface(IID_IEnumExplorerCommand,
+                                                     reinterpret_cast<void**>(commands));
+  enumerator->Release();
+  return created;
+}
 
 class CClassFactory final : public IClassFactory {
  public:
@@ -215,19 +378,15 @@ class CClassFactory final : public IClassFactory {
     *result = nullptr;
 
     Verb verb;
-    if (IsEqualCLSID(clsid_, CLSID_ExtractHere)) {
-      verb = Verb::ExtractHere;
-    } else if (IsEqualCLSID(clsid_, CLSID_ExtractTo)) {
-      verb = Verb::ExtractTo;
-    } else if (IsEqualCLSID(clsid_, CLSID_AddToArchive)) {
-      verb = Verb::Add;
-    } else if (IsEqualCLSID(clsid_, CLSID_AddToArchiveHere)) {
-      verb = Verb::AddFolder;
+    if (IsEqualCLSID(clsid_, CLSID_MenuFiles)) {
+      verb = Verb::MenuFiles;
+    } else if (IsEqualCLSID(clsid_, CLSID_MenuBackground)) {
+      verb = Verb::MenuBackground;
     } else {
       return CLASS_E_CLASSNOTAVAILABLE;
     }
 
-    CCommand* command = new (std::nothrow) CCommand(verb);
+    CCommand* command = new (std::nothrow) CCommand(verb, nullptr);
     if (!command) return E_OUTOFMEMORY;
     const HRESULT created = command->QueryInterface(riid, result);
     command->Release();
@@ -249,8 +408,7 @@ class CClassFactory final : public IClassFactory {
 };
 
 bool IsOneOfOurClasses(REFCLSID clsid) {
-  return IsEqualCLSID(clsid, CLSID_ExtractHere) || IsEqualCLSID(clsid, CLSID_ExtractTo) ||
-         IsEqualCLSID(clsid, CLSID_AddToArchive) || IsEqualCLSID(clsid, CLSID_AddToArchiveHere);
+  return IsEqualCLSID(clsid, CLSID_MenuFiles) || IsEqualCLSID(clsid, CLSID_MenuBackground);
 }
 
 }  // namespace

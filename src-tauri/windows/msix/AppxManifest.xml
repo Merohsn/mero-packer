@@ -8,7 +8,10 @@
   COM + context-menu registrations that put Packer in the Windows 11 right-click
   menu, which an unpackaged app cannot have.
 
-  The four CLSIDs match the classes in src-tauri/windows/shell/mero_shell.cpp.
+  One "Mero Packer" entry per context (files, folders, folder background) and
+  the submenu is built by the DLL itself, so the labels and the icon are the
+  app's own and nothing is listed that the app cannot do. The CLSIDs match the
+  classes in src-tauri/windows/shell/mero_shell.cpp.
   Identity/@Version is filled in by the build from tauri.conf.json.
 -->
 <Package
@@ -66,10 +69,8 @@
         <com:Extension Category="windows.comServer">
           <com:ComServer>
             <com:SurrogateServer DisplayName="Mero Packer commands">
-              <com:Class Id="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A51" Path="mero-packer-shell.dll" ThreadingModel="STA" />
-              <com:Class Id="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A52" Path="mero-packer-shell.dll" ThreadingModel="STA" />
-              <com:Class Id="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A53" Path="mero-packer-shell.dll" ThreadingModel="STA" />
-              <com:Class Id="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A54" Path="mero-packer-shell.dll" ThreadingModel="STA" />
+              <com:Class Id="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A55" Path="mero-packer-shell.dll" ThreadingModel="STA" />
+              <com:Class Id="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A56" Path="mero-packer-shell.dll" ThreadingModel="STA" />
             </com:SurrogateServer>
           </com:ComServer>
         </com:Extension>
@@ -77,17 +78,13 @@
         <desktop4:Extension Category="windows.fileExplorerContextMenus">
           <desktop4:FileExplorerContextMenus>
             <desktop5:ItemType Type="*">
-              <desktop5:Verb Id="MeroPackerExtractHere" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A51" />
-              <desktop5:Verb Id="MeroPackerExtractTo" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A52" />
-              <desktop5:Verb Id="MeroPackerAdd" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A53" />
+              <desktop5:Verb Id="MeroPackerMenu" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A55" />
             </desktop5:ItemType>
             <desktop5:ItemType Type="Directory">
-              <desktop5:Verb Id="MeroPackerExtractHereFolder" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A51" />
-              <desktop5:Verb Id="MeroPackerExtractToFolder" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A52" />
-              <desktop5:Verb Id="MeroPackerAddFolder" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A53" />
+              <desktop5:Verb Id="MeroPackerMenuFolder" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A55" />
             </desktop5:ItemType>
             <desktop5:ItemType Type="Directory\Background">
-              <desktop5:Verb Id="MeroPackerAddHere" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A54" />
+              <desktop5:Verb Id="MeroPackerMenuHere" Clsid="8C3B1F2A-4B7E-4C1D-9A55-0E1D2C3B4A56" />
             </desktop5:ItemType>
           </desktop4:FileExplorerContextMenus>
         </desktop4:Extension>
