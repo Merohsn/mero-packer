@@ -110,6 +110,7 @@ async fn create_archive(
             "zip" => engine::CreateFormat::Zip,
             "tar" => engine::CreateFormat::Tar,
             "tarGz" => engine::CreateFormat::TarGz,
+            "rar" => engine::CreateFormat::Rar,
             _ => engine::CreateFormat::SevenZ,
         };
         let options = engine::CreateOptions {
@@ -330,6 +331,7 @@ fn archive_target(path: String, format: String) -> Result<String, String> {
         "zip" => "zip",
         "tar" => "tar",
         "tarGz" => "tar.gz",
+        "rar" => "rar",
         _ => "7z",
     };
 

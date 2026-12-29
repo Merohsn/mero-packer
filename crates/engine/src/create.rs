@@ -16,6 +16,7 @@ pub enum CreateFormat {
     Zip,
     Tar,
     TarGz,
+    Rar,
 }
 
 #[derive(Debug, Clone)]
@@ -53,6 +54,7 @@ pub fn create(out: &Path, inputs: &[PathBuf], options: &CreateOptions) -> Result
     let items = collect(inputs)?;
 
     match options.format {
+        CreateFormat::Rar => create_rar(out, &items, options),
         CreateFormat::Zip => create_zip(out, &items, options),
         CreateFormat::SevenZ => create_sevenz(out, &items, options),
         CreateFormat::Tar => create_tar(out, &items, false),
@@ -162,6 +164,27 @@ fn create_sevenz(out: &Path, items: &[Item], options: &CreateOptions) -> Result<
 
     writer.finish()?;
     let _ = options;
+    Ok(())
+}
+
+/// RAR writing. `rars` writes RAR 5, which every WinRAR from 5.0 on reads.
+fn create_rar(out: &Path, items: &[Item], options: &CreateOptions) -> Result<()> {
+    let mut builder = rars::builder::Builder::new(rars::version::ArchiveVersion::Rar50);
+    builder = builder.compression_level(Some(options.level));
+
+    if let Some(password) = &options.password {
+        builder = builder.password(Some(password.as_bytes().to_vec()));
+    }
+
+    for item in items {
+        if item.is_dir {
+            builder.add_directory(item.name.as_bytes().to_vec(), None, None)?;
+        } else {
+            builder.add_path(&item.disk, item.name.as_bytes())?;
+        }
+    }
+
+    builder.write_to_path(out, None)?;
     Ok(())
 }
 

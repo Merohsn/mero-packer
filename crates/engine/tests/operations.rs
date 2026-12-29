@@ -127,3 +127,32 @@ fn remove_refuses_a_format_it_cannot_rewrite() {
     let error = remove(&archive, &[], None).unwrap_err();
     assert!(error.to_string().contains("nothing selected"));
 }
+
+#[test]
+fn rar_is_written_and_reads_back() {
+    let root = scratch("rar");
+    let folder = sample(&root);
+    let archive = root.join("out.rar");
+
+    create(
+        &archive,
+        std::slice::from_ref(&folder),
+        &CreateOptions {
+            format: CreateFormat::Rar,
+            level: 5,
+            password: None,
+        },
+    )
+    .unwrap();
+
+    let entries = list(&archive, None).unwrap();
+    assert!(
+        entries.iter().any(|entry| entry.path == "data/a.txt"),
+        "{entries:?}"
+    );
+
+    let data = read_entry(&archive, "data/a.txt", None, None).unwrap();
+    assert_eq!(data.text, "alpha");
+
+    assert!(test(&archive, None).unwrap().ok);
+}

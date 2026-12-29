@@ -46,6 +46,7 @@ enum class Verb {
   ExtractHere,
   ExtractTo,
   AddZip,
+  AddRar,
   AddSevenZ,
   AddTar,
   AddTarGz,
@@ -218,6 +219,7 @@ class CCommand final : public IExplorerCommand {
       case Verb::ExtractHere: return L"Extract Here";
       case Verb::ExtractTo: return L"Extract to folder";
       case Verb::AddZip: return L"Add to zip";
+      case Verb::AddRar: return L"Add to rar";
       case Verb::AddSevenZ: return L"Add to 7z";
       case Verb::AddTar: return L"Add to tar";
       case Verb::AddTarGz: return L"Add to tar.gz";
@@ -233,6 +235,7 @@ class CCommand final : public IExplorerCommand {
       case Verb::ExtractHere: return L"--extract-here";
       case Verb::ExtractTo: return L"--extract-to";
       case Verb::AddZip: return L"--add-format zip";
+      case Verb::AddRar: return L"--add-format rar";
       case Verb::AddSevenZ: return L"--add-format sevenZ";
       case Verb::AddTar: return L"--add-format tar";
       case Verb::AddTarGz: return L"--add-format tarGz";
@@ -341,8 +344,9 @@ IFACEMETHODIMP CCommand::EnumSubCommands(IEnumExplorerCommand** commands) {
   std::vector<Verb> verbs;
   switch (verb_) {
     case Verb::MenuFiles:
-      verbs = {Verb::Open,      Verb::ExtractHere, Verb::ExtractTo, Verb::AddZip,
-               Verb::AddSevenZ, Verb::AddTar,     Verb::AddTarGz, Verb::ArchiveHere};
+      verbs = {Verb::Open,     Verb::ExtractHere, Verb::ExtractTo, Verb::AddZip,
+               Verb::AddRar,   Verb::AddSevenZ,  Verb::AddTar,    Verb::AddTarGz,
+               Verb::ArchiveHere};
       break;
     case Verb::MenuBackground:
       verbs = {Verb::ArchiveHere};
