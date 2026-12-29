@@ -50,7 +50,7 @@
   ; in the whole installer.
   ; The script file next to the exe does both steps and writes its log before
   ; it starts, so a failed run leaves evidence instead of silence.
-  ExecShell "runas" "powershell.exe" "-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\MeroPacker-register.ps1$\" -InstallDir $\"$INSTDIR$\""
+  ExecShell "runas" "powershell.exe" "-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\MeroPacker-register.ps1$\""
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
@@ -60,5 +60,5 @@
   DeleteRegKey HKCU "Software\Classes\Directory\shell\MeroPackerAdd"
   DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\MeroPackerAdd"
   DeleteRegKey HKCU "Software\Classes\Drive\shell\MeroPackerAdd"
-  ExecShell "runas" "powershell.exe" "-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command $\"Get-AppxPackage MeroPacker | Remove-AppxPackage; certutil -delstore TrustedPeople DAB5A5BB98C71CF6AB992C075896C85341AA96F4$\""
+  ExecShell "runas" "powershell.exe" "-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command $\"Get-AppxPackage MeroPacker | Remove-AppxPackage; certutil -delstore TrustedPeople DAB5A5BB98C71CF6AB992C075896C85341AA96F4; certutil -delstore Root DAB5A5BB98C71CF6AB992C075896C85341AA96F4$\""
 !macroend

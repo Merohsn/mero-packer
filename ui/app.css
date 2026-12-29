@@ -73,10 +73,17 @@ body {
   overflow: hidden;
 }
 
+/* Flex, not fixed grid rows: the find bar comes and goes, and the list has to
+   keep taking the rest of the window either way. */
 .shell {
-  display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  display: flex;
+  flex-direction: column;
   height: 100%;
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
 }
 
 /* Toolbar */

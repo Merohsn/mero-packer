@@ -76,7 +76,6 @@ mod imp {
     /// Run the shipped script elevated, once, and return what it wrote down:
     /// "OK", or the real error text.
     pub fn repair() -> Result<String, String> {
-        let directory = install_directory();
         let log = log_path();
         let script = script_path();
 
@@ -93,10 +92,9 @@ mod imp {
 
         let launch = format!(
             "try {{ Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -WindowStyle Hidden \
-             -ArgumentList '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{script}\" -InstallDir \"{dir}\"' }} \
+             -ArgumentList '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{script}\"' }} \
              catch {{ 'declined: ' + $_.Exception.Message | Set-Content -LiteralPath '{log}' -Encoding UTF8 }}",
             script = script.display(),
-            dir = directory.display(),
             log = log.display(),
         );
 

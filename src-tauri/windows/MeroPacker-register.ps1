@@ -11,6 +11,8 @@
 # leaves a file that says where it got to. The log is the point.
 
 param(
+    # Defaulted, never passed by a caller: the MSI hands us a path with spaces
+    # and the installer service re-quotes it, which broke the run.
     [string]$InstallDir = $PSScriptRoot,
     [string]$LogPath = (Join-Path $env:ProgramData 'Mero Packer\identity.log')
 )
@@ -61,20 +63,26 @@ try {
     if (Test-Path -LiteralPath $cert) {
         $thumbprint = (Get-PfxCertificate -FilePath $cert).Thumbprint
         Add-Line ("certificate thumbprint: " + $thumbprint)
-        $trusted = Get-ChildItem Cert:\LocalMachine\TrustedPeople |
-            Where-Object { $_.Thumbprint -eq $thumbprint }
-        if ($trusted) {
-            Add-Line 'certificate: already trusted in LocalMachine\TrustedPeople'
-        } else {
-            Import-Certificate -FilePath $cert -CertStoreLocation Cert:\LocalMachine\TrustedPeople |
-                Out-Null
-            Add-Line 'certificate: imported into LocalMachine\TrustedPeople'
-        }
-        $trusted = Get-ChildItem Cert:\LocalMachine\TrustedPeople |
-            Where-Object { $_.Thumbprint -eq $thumbprint }
-        Add-Line ("certificate: in store afterwards: " + [bool]$trusted)
-        if (-not $trusted) {
-            throw 'the certificate did not land in LocalMachine\TrustedPeople'
+
+        # Both stores, and the root store is the one that matters: with only
+        # TrustedPeople, Add-AppxPackage fails with 0x800B0109 ("a certificate
+        # chain processed, but terminated in a root certificate which is not
+        # trusted"). The app's certificate is self-signed, so it has to be the
+        # root it chains to. Uninstall removes both.
+        foreach ($store in @('TrustedPeople', 'Root')) {
+            $location = "Cert:\LocalMachine\$store"
+            $present = Get-ChildItem $location | Where-Object { $_.Thumbprint -eq $thumbprint }
+            if ($present) {
+                Add-Line ("certificate: already in LocalMachine\" + $store)
+            } else {
+                Import-Certificate -FilePath $cert -CertStoreLocation $location | Out-Null
+                Add-Line ("certificate: imported into LocalMachine\" + $store)
+            }
+            $present = Get-ChildItem $location | Where-Object { $_.Thumbprint -eq $thumbprint }
+            Add-Line ("certificate: in LocalMachine\" + $store + " afterwards: " + [bool]$present)
+            if (-not $present) {
+                throw "the certificate did not land in LocalMachine\$store"
+            }
         }
     }
 

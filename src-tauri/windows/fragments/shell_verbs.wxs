@@ -132,7 +132,7 @@
                   Execute="deferred" Impersonate="no" Return="ignore" />
     <CustomAction Id="MeroPackerRegisterPackage"
                   Directory="INSTALLDIR"
-                  ExeCommand="&quot;[SystemFolder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[INSTALLDIR]MeroPacker-register.ps1&quot; -InstallDir &quot;[INSTALLDIR]&quot;"
+                  ExeCommand="&quot;[SystemFolder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[INSTALLDIR]MeroPacker-register.ps1&quot;"
                   Execute="deferred" Impersonate="yes" Return="ignore" />
     <CustomAction Id="MeroPackerRemovePackage"
                   Directory="INSTALLDIR"
@@ -140,7 +140,7 @@
                   Execute="deferred" Impersonate="yes" Return="ignore" />
     <CustomAction Id="MeroPackerUntrustCertificate"
                   Directory="INSTALLDIR"
-                  ExeCommand="&quot;[SystemFolder]certutil.exe&quot; -delstore TrustedPeople DAB5A5BB98C71CF6AB992C075896C85341AA96F4"
+                  ExeCommand="&quot;[SystemFolder]certutil.exe&quot; -delstore TrustedPeople DAB5A5BB98C71CF6AB992C075896C85341AA96F4 &amp; &quot;[SystemFolder]certutil.exe&quot; -delstore Root DAB5A5BB98C71CF6AB992C075896C85341AA96F4"
                   Execute="deferred" Impersonate="no" Return="ignore" />
 
     <InstallExecuteSequence>

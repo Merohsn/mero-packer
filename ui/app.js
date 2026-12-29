@@ -647,6 +647,12 @@ function renderCrumbs() {
     nav.hidden = true;
     return;
   }
+  // At the root there is nothing to navigate, and the address bar above
+  // already says which archive this is.
+  if (!state.cwd && !state.filter) {
+    nav.hidden = true;
+    return;
+  }
   nav.hidden = false;
 
   const root = document.createElement("button");

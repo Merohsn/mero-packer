@@ -173,17 +173,26 @@ fn read_sevenz(
     let password = sevenz_rust2::Password::from(password.unwrap_or(""));
     let mut reader = sevenz_rust2::ArchiveReader::open(path, password)?;
     let mut found: Option<Vec<u8>> = None;
+    let mut failure: Option<String> = None;
 
     reader
         .for_each_entries(|entry, input| {
             if entry.name() != member {
                 return Ok(true);
             }
-            found = Some(take(input, limit)?);
+            // The callback speaks sevenz_rust2's error type, so the read error
+            // is carried out and turned back into ours below.
+            match take(input, limit) {
+                Ok(bytes) => found = Some(bytes),
+                Err(error) => failure = Some(error.to_string()),
+            }
             Ok(false)
         })
         .map_err(Error::SevenZ)?;
 
+    if let Some(message) = failure {
+        return Err(Error::Message(message));
+    }
     found.ok_or_else(|| Error::Message(format!("{member} is not in this archive")))
 }
 
