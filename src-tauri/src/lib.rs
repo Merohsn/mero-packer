@@ -167,6 +167,108 @@ fn sibling_folder(path: String) -> String {
     parent.join(stem).to_string_lossy().to_string()
 }
 
+/// Read every member and check its checksum: the Test button.
+#[tauri::command]
+async fn test_archive(path: String, password: Option<String>) -> Result<engine::TestReport, String> {
+    tauri::async_runtime::spawn_blocking(move || engine::test(Path::new(&path), password.as_deref()))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+/// The first part of one member, for the viewer: the View button.
+#[tauri::command]
+async fn read_entry(
+    path: String,
+    member: String,
+    password: Option<String>,
+    max_bytes: Option<u32>,
+) -> Result<engine::EntryData, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        engine::read_entry(Path::new(&path), &member, password.as_deref(), max_bytes)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
+}
+
+/// Drop members from the archive by rewriting it: the Delete button.
+#[tauri::command]
+async fn delete_entries(
+    path: String,
+    members: Vec<String>,
+    password: Option<String>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        engine::remove(Path::new(&path), &members, password.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
+}
+
+/// Rebuild an archive from its recovery records: the Repair button.
+#[tauri::command]
+async fn repair_archive(
+    path: String,
+    password: Option<String>,
+) -> Result<engine::RepairReport, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        engine::repair(Path::new(&path), password.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
+}
+
+/* ---------- settings ---------- */
+
+/// %APPDATA%\Mero Packer\settings.json. The Interface page writes here, and
+/// the window reads it back at startup.
+fn settings_file() -> PathBuf {
+    let base = std::env::var("APPDATA")
+        .map(PathBuf::from)
+        .or_else(|_| std::env::var("XDG_CONFIG_HOME").map(PathBuf::from))
+        .or_else(|_| std::env::var("HOME").map(PathBuf::from))
+        .unwrap_or_else(|_| std::env::temp_dir());
+    base.join("Mero Packer").join("settings.json")
+}
+
+#[tauri::command]
+fn settings_path() -> String {
+    settings_file().to_string_lossy().to_string()
+}
+
+#[tauri::command]
+fn load_settings() -> serde_json::Value {
+    std::fs::read_to_string(settings_file())
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_else(|| serde_json::json!({}))
+}
+
+#[tauri::command]
+fn save_settings(settings: serde_json::Value) -> Result<(), String> {
+    let path = settings_file();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let text = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
+    std::fs::write(&path, text).map_err(|e| e.to_string())
+}
+
+/* ---------- window ---------- */
+
+#[tauri::command]
+fn set_always_on_top(window: tauri::WebviewWindow, on_top: bool) -> Result<(), String> {
+    window.set_always_on_top(on_top).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_window_title(window: tauri::WebviewWindow, title: String) -> Result<(), String> {
+    window.set_title(&title).map_err(|e| e.to_string())
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppInfo {
@@ -247,6 +349,10 @@ pub fn run() {
             open_archive,
             extract_archive,
             create_archive,
+            test_archive,
+            read_entry,
+            delete_entries,
+            repair_archive,
             shell_menu_enabled,
             set_shell_menu,
             menu_registered,
@@ -254,6 +360,11 @@ pub fn run() {
             menu_log_path,
             reveal,
             sibling_folder,
+            settings_path,
+            load_settings,
+            save_settings,
+            set_always_on_top,
+            set_window_title,
             app_info
         ])
         .run(tauri::generate_context!())

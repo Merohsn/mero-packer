@@ -13,9 +13,17 @@ mod error;
 mod extract;
 mod format;
 mod listing;
+mod read;
+mod remove;
+mod repair;
+mod test;
 
 pub use create::{create, CreateFormat, CreateOptions};
 pub use error::{Error, Result};
 pub use extract::{extract, ExtractOptions};
 pub use format::ArchiveFormat;
 pub use listing::{info, list, ArchiveInfo, Entry};
+pub use read::{read_entry, EntryData};
+pub use remove::remove;
+pub use repair::{repair, RepairReport};
+pub use test::{test, TestReport};

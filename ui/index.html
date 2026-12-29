@@ -8,7 +8,7 @@
   </head>
   <body>
     <div class="shell">
-      <header class="toolbar">
+      <header id="toolbar" class="toolbar">
         <button id="btn-open" class="tb" type="button">
           <span class="glyph" aria-hidden="true">▤</span><span data-i18n="open">Open</span>
         </button>
@@ -30,7 +30,7 @@
         <button id="btn-find" class="tb" type="button" disabled>
           <span class="glyph" aria-hidden="true">⌕</span><span data-i18n="find">Find</span>
         </button>
-        <button id="btn-wizard" class="tb" type="button" disabled>
+        <button id="btn-wizard" class="tb" type="button">
           <span class="glyph" aria-hidden="true">✦</span><span data-i18n="wizard">Wizard</span>
         </button>
         <button id="btn-info" class="tb" type="button" disabled>
@@ -47,8 +47,18 @@
 
       <div class="pathbar">
         <button id="btn-up" class="icon-btn" type="button" title="Up one level" disabled>↑</button>
-        <input id="archive-path" readonly value="" data-i18n-placeholder="noArchive" placeholder="No archive open" />
+        <div class="pathtext">
+          <input id="archive-path" readonly value="" data-i18n-placeholder="noArchive" placeholder="No archive open" />
+          <nav id="crumbs" class="crumbs" aria-label="Position inside the archive"></nav>
+        </div>
         <span id="archive-format" class="chip" hidden></span>
+      </div>
+
+      <div id="findbar" class="findbar" hidden>
+        <span class="find-label" data-i18n="find">Find</span>
+        <input id="find-input" type="search" data-i18n-placeholder="findPlaceholder" placeholder="Part of a file name" />
+        <span id="find-count" class="muted"></span>
+        <button id="find-close" class="icon-btn" type="button" title="Close">✕</button>
       </div>
 
       <main id="drop-zone" class="content">
@@ -59,6 +69,10 @@
           <button id="btn-open-2" class="tb accent" type="button">
             <span class="glyph" aria-hidden="true">▤</span><span data-i18n="open">Open</span>
           </button>
+          <div id="recent" class="recent" hidden>
+            <span class="muted" data-i18n="recentTitle">Recent</span>
+            <div id="recent-list" class="recent-list"></div>
+          </div>
         </div>
 
         <table id="list" class="list" hidden>
@@ -66,6 +80,7 @@
             <tr>
               <th class="col-name" data-sort="path" data-i18n="name">Name</th>
               <th class="col-size" data-sort="size" data-i18n="size">Size</th>
+              <th class="col-packed" data-sort="packed" data-i18n="packed">Packed</th>
               <th class="col-type" data-i18n="type">Type</th>
               <th class="col-modified" data-sort="modified" data-i18n="modified">Modified</th>
             </tr>
@@ -97,7 +112,7 @@
         </label>
         <label class="check">
           <input id="extract-selected" type="checkbox" />
-          <span data-i18n="onlySelected">Only the selected files</span>
+          <span id="extract-selected-label" data-i18n="onlySelected">Only the selected files</span>
         </label>
         <menu class="dialog-actions">
           <button value="cancel" class="tb" data-i18n="cancel">Cancel</button>
@@ -155,6 +170,135 @@
       </form>
     </dialog>
 
+    <!-- Wizard: what, how, done -->
+    <dialog id="dlg-wizard" class="card">
+      <div class="dialog-body">
+        <h2 data-i18n="wizardTitle">Create an archive</h2>
+        <div class="steps" id="wizard-steps">
+          <span class="step current" data-step="1">1</span>
+          <span class="step" data-step="2">2</span>
+          <span class="step" data-step="3">3</span>
+        </div>
+
+        <section class="wizard-page" data-wizard="1">
+          <p class="hint" data-i18n="wizardStep1">Choose what to put in the archive.</p>
+          <div class="row gap">
+            <button id="wizard-files" class="tb" type="button" data-i18n="wizardFiles">Files…</button>
+            <button id="wizard-folder" class="tb" type="button" data-i18n="wizardFolder">Folder…</button>
+          </div>
+          <ul id="wizard-list" class="picked"></ul>
+        </section>
+
+        <section class="wizard-page" data-wizard="2" hidden>
+          <p class="hint" data-i18n="wizardStep2">Name it and pick a format.</p>
+          <label class="field">
+            <span data-i18n="archiveFile">Archive file</span>
+            <span class="row">
+              <input id="wizard-out" type="text" />
+              <button id="wizard-save" class="tb" type="button" data-i18n="browse">Browse</button>
+            </span>
+          </label>
+          <div class="row gap">
+            <label class="field tight">
+              <span data-i18n="format">Format</span>
+              <select id="wizard-format">
+                <option value="sevenZ">7z</option>
+                <option value="zip">zip</option>
+                <option value="tar">tar</option>
+                <option value="tarGz">tar.gz</option>
+              </select>
+            </label>
+            <label class="field tight">
+              <span data-i18n="level">Compression</span>
+              <select id="wizard-level">
+                <option value="0" data-i18n="levelStore">Store</option>
+                <option value="1" data-i18n="levelFast">Fast</option>
+                <option value="5" selected data-i18n="levelNormal">Normal</option>
+                <option value="9" data-i18n="levelBest">Smallest</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span data-i18n="passwordOptional">Password (optional)</span>
+            <input id="wizard-password" type="password" autocomplete="off" />
+          </label>
+        </section>
+
+        <section class="wizard-page" data-wizard="3" hidden>
+          <p id="wizard-done" class="hint"></p>
+        </section>
+
+        <menu class="dialog-actions">
+          <button id="wizard-cancel" class="tb" type="button" data-i18n="cancel">Cancel</button>
+          <button id="wizard-back" class="tb" type="button" data-i18n="wizardBack" hidden>Back</button>
+          <button id="wizard-next" class="tb accent" type="button" data-i18n="wizardNext">Next</button>
+        </menu>
+      </div>
+    </dialog>
+
+    <!-- Test -->
+    <dialog id="dlg-test" class="card">
+      <div class="dialog-body">
+        <h2 data-i18n="testTitle">Test the archive</h2>
+        <p id="test-state" class="state-line"></p>
+        <pre id="test-detail" class="log" hidden></pre>
+        <menu class="dialog-actions">
+          <button id="test-close" class="tb accent" type="button" data-i18n="close">Close</button>
+        </menu>
+      </div>
+    </dialog>
+
+    <!-- View -->
+    <dialog id="dlg-view" class="card wide">
+      <div class="dialog-body">
+        <h2 id="view-name">View</h2>
+        <p id="view-meta" class="muted"></p>
+        <pre id="view-body" class="viewer"></pre>
+        <menu class="dialog-actions">
+          <button id="view-close" class="tb accent" type="button" data-i18n="close">Close</button>
+        </menu>
+      </div>
+    </dialog>
+
+    <!-- Delete -->
+    <dialog id="dlg-delete" class="card">
+      <div class="dialog-body">
+        <h2 data-i18n="deleteTitle">Delete from the archive</h2>
+        <p id="delete-body" class="hint"></p>
+        <ul id="delete-list" class="picked"></ul>
+        <menu class="dialog-actions">
+          <button id="delete-cancel" class="tb" type="button" data-i18n="cancel">Cancel</button>
+          <button id="delete-go" class="tb accent" type="button" data-i18n="delete">Delete</button>
+        </menu>
+      </div>
+    </dialog>
+
+    <!-- Info -->
+    <dialog id="dlg-info" class="card">
+      <div class="dialog-body">
+        <h2 data-i18n="infoTitle">Archive information</h2>
+        <dl id="info-archive" class="facts"></dl>
+        <h3 data-i18n="infoSelected">Selected file</h3>
+        <dl id="info-entry" class="facts"></dl>
+        <menu class="dialog-actions">
+          <button id="info-close" class="tb accent" type="button" data-i18n="close">Close</button>
+        </menu>
+      </div>
+    </dialog>
+
+    <!-- Repair -->
+    <dialog id="dlg-repair" class="card">
+      <div class="dialog-body">
+        <h2 data-i18n="repairTitle">Repair</h2>
+        <p id="repair-state" class="state-line"></p>
+        <pre id="repair-log" class="log" hidden></pre>
+        <menu class="dialog-actions">
+          <button id="repair-reveal" class="tb" type="button" data-i18n="repairOpen" hidden>Show in folder</button>
+          <button id="repair-close" class="tb accent" type="button" data-i18n="close">Close</button>
+        </menu>
+      </div>
+    </dialog>
+
     <!-- Settings: the tree on the left, one page at a time on the right. -->
     <dialog id="dlg-settings" class="card settings">
       <form method="dialog" class="settings-body">
@@ -188,14 +332,12 @@
                 </select>
               </label>
               <label class="check"><input id="toolbar-text" type="checkbox" checked /><span data-i18n="tbText">Show button text</span></label>
-              <label class="check"><input id="toolbar-lock" type="checkbox" /><span data-i18n="tbLock">Lock toolbars</span></label>
             </fieldset>
 
             <fieldset class="group">
               <legend data-i18n="misc">Miscellaneous</legend>
               <label class="check"><input id="always-on-top" type="checkbox" /><span data-i18n="alwaysOnTop">Always on top</span></label>
               <label class="check"><input id="full-paths" type="checkbox" checked /><span data-i18n="fullPaths">Full paths in title bar</span></label>
-              <label class="check"><input id="taskbar-progress" type="checkbox" checked /><span data-i18n="taskbarProgress">Taskbar progress bar</span></label>
             </fieldset>
           </section>
 

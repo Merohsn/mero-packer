@@ -15,8 +15,18 @@ pub struct ExtractOptions {
 }
 
 impl ExtractOptions {
+    /// A selected folder means everything under it, so a member matches on its
+    /// own path or on the folder above it.
     fn wants(&self, member: &str) -> bool {
-        self.only.is_empty() || self.only.iter().any(|m| m == member)
+        if self.only.is_empty() {
+            return true;
+        }
+        let member = member.replace('\\', "/");
+        self.only.iter().any(|selected| {
+            let selected = selected.replace('\\', "/");
+            let folder = selected.trim_end_matches('/');
+            member == selected || (!folder.is_empty() && member.starts_with(&format!("{folder}/")))
+        })
     }
 }
 

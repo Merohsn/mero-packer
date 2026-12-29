@@ -9,6 +9,7 @@ use crate::format::{detect, ArchiveFormat};
 
 /// One member of an archive, in the form the list view needs.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Entry {
     pub path: String,
     pub is_dir: bool,
@@ -20,6 +21,7 @@ pub struct Entry {
 
 /// What the window shows after an archive is opened.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ArchiveInfo {
     pub path: String,
     pub format: ArchiveFormat,
