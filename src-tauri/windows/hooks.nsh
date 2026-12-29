@@ -60,5 +60,5 @@
   DeleteRegKey HKCU "Software\Classes\Directory\shell\MeroPackerAdd"
   DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\MeroPackerAdd"
   DeleteRegKey HKCU "Software\Classes\Drive\shell\MeroPackerAdd"
-  ExecShell "runas" "powershell.exe" "-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command $\"Get-AppxPackage MeroPacker | Remove-AppxPackage; certutil -delstore TrustedPeople 34024FCC660108A2BFB15D6DAD7E6AA774FE262F; certutil -delstore Root 34024FCC660108A2BFB15D6DAD7E6AA774FE262F$\""
+  ExecShell "runas" "powershell.exe" "-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command $\"Get-AppxPackage MeroPacker | Remove-AppxPackage; certutil -delstore TrustedPeople 98A7329947D96CABF35B3B8FB04718D12ABBFD20; certutil -delstore Root 98A7329947D96CABF35B3B8FB04718D12ABBFD20$\""
 !macroend
