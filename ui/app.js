@@ -135,6 +135,8 @@ const STRINGS = {
     wizardNothing: "Choose at least one file or folder first",
     wizardCreated: "Created",
     statusSelection: "selected",
+    passwordTitle: "This archive needs a password",
+    passwordLabel: "Password",
   },
   ar: {
     open: "فتح",
@@ -257,6 +259,8 @@ const STRINGS = {
     wizardNothing: "اختر ملفًا أو مجلدًا أولًا",
     wizardCreated: "تم الإنشاء",
     statusSelection: "محدد",
+    passwordTitle: "هذا الأرشيف يحتاج كلمة مرور",
+    passwordLabel: "كلمة المرور",
   },
 };
 
@@ -708,6 +712,49 @@ function goUp() {
   enterDir(parts.length ? `${parts.join("/")}/` : "");
 }
 
+/* ---------- password ---------- */
+
+/// Ask for a password, remembering the last one for this session so the same
+/// archive is not asked twice.
+function askPassword() {
+  return new Promise((resolve) => {
+    const dialog = el("dlg-password");
+    const input = el("password-input");
+    input.value = state.password || "";
+
+    const finish = (value) => {
+      el("password-go").removeEventListener("click", go);
+      dialog.removeEventListener("close", closed);
+      if (dialog.open) dialog.close();
+      resolve(value);
+    };
+    const go = (event) => {
+      event.preventDefault();
+      finish(input.value || null);
+    };
+    const closed = () => finish(null);
+
+    el("password-go").addEventListener("click", go);
+    dialog.addEventListener("close", closed);
+    dialog.showModal();
+    input.focus();
+  });
+}
+
+/// Run a call, and if it comes back asking for a password, ask and try once
+/// more. Anything else is passed straight through.
+async function withPassword(call) {
+  try {
+    return await call(state.password || null);
+  } catch (error) {
+    if (!/password/i.test(String(error))) throw error;
+    const password = await askPassword();
+    if (!password) throw error;
+    state.password = password;
+    return await call(password);
+  }
+}
+
 /* ---------- actions ---------- */
 
 function busy(message) {
@@ -723,6 +770,7 @@ async function openArchive(path, password) {
     state.entries = (info.entries || []).map(normalizeEntry);
     state.cwd = "";
     state.filter = "";
+    state.password = null;
     el("find-input").value = "";
     el("findbar").hidden = true;
     state.selected.clear();
@@ -754,7 +802,7 @@ async function pickArchive() {
 async function extractArchive({ onlySelected }) {
   if (!state.archive) return;
   const dest = el("extract-dest").value || (await invoke("sibling_folder", { path: state.archive.path }));
-  const password = el("extract-password").value || null;
+  const password = el("extract-password").value || state.password || null;
   const only = onlySelected ? [...state.selected] : [];
 
   el("dlg-extract").close();
@@ -790,7 +838,9 @@ async function runTest() {
   busy(t("testRunning"));
 
   try {
-    const report = await invoke("test_archive", { path: state.archive.path, password: null });
+    const report = await withPassword((password) =>
+      invoke("test_archive", { path: state.archive.path, password }),
+    );
     el("test-state").textContent = report.ok ? t("testOk") : t("testFailed");
     el("test-detail").textContent = `${report.message}\n\n${t("entriesChecked")}: ${report.entriesChecked}`;
     el("test-detail").hidden = false;
@@ -814,12 +864,14 @@ async function viewEntry(raw) {
   el("dlg-view").showModal();
 
   try {
-    const data = await invoke("read_entry", {
-      path: state.archive.path,
-      member: entry.raw,
-      password: null,
-      maxBytes: 262144,
-    });
+    const data = await withPassword((password) =>
+      invoke("read_entry", {
+        path: state.archive.path,
+        member: entry.raw,
+        password,
+        maxBytes: 262144,
+      }),
+    );
 
     if (data.kind === "text") {
       el("view-body").textContent = data.text;
@@ -869,11 +921,13 @@ async function confirmDelete() {
 
   busy();
   try {
-    await invoke("delete_entries", {
-      path: state.archive.path,
-      members: targets,
-      password: null,
-    });
+    await withPassword((password) =>
+      invoke("delete_entries", {
+        path: state.archive.path,
+        members: targets,
+        password,
+      }),
+    );
     const path = state.archive.path;
     state.selected.clear();
     await openArchive(path);
@@ -1143,6 +1197,7 @@ function wire() {
     if (!state.archive) return setStatus(t("noSelection"));
     if (!el("extract-dest").value) el("extract-dest").value = "";
     el("extract-selected").checked = state.selected.size > 0;
+    if (!el("extract-password").value && state.password) el("extract-password").value = state.password;
     el("extract-selected-label").textContent = `${t("onlySelected")} (${state.selected.size})`;
     el("dlg-extract").showModal();
   });

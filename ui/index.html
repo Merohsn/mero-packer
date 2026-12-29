@@ -273,6 +273,21 @@
       </div>
     </dialog>
 
+    <!-- Password, when an archive turns out to need one -->
+    <dialog id="dlg-password" class="card">
+      <form method="dialog" class="dialog-body">
+        <h2 data-i18n="passwordTitle">This archive needs a password</h2>
+        <label class="field">
+          <span data-i18n="passwordLabel">Password</span>
+          <input id="password-input" type="password" autocomplete="off" />
+        </label>
+        <menu class="dialog-actions">
+          <button value="cancel" class="tb" data-i18n="cancel">Cancel</button>
+          <button id="password-go" value="go" class="tb accent" data-i18n="ok">OK</button>
+        </menu>
+      </form>
+    </dialog>
+
     <!-- Info -->
     <dialog id="dlg-info" class="card">
       <div class="dialog-body">

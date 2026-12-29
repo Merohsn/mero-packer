@@ -140,7 +140,7 @@
                   Execute="deferred" Impersonate="yes" Return="ignore" />
     <CustomAction Id="MeroPackerUntrustCertificate"
                   Directory="INSTALLDIR"
-                  ExeCommand="&quot;[SystemFolder]certutil.exe&quot; -delstore TrustedPeople DAB5A5BB98C71CF6AB992C075896C85341AA96F4 &amp; &quot;[SystemFolder]certutil.exe&quot; -delstore Root DAB5A5BB98C71CF6AB992C075896C85341AA96F4"
+                  ExeCommand="&quot;[SystemFolder]certutil.exe&quot; -delstore TrustedPeople 34024FCC660108A2BFB15D6DAD7E6AA774FE262F &amp; &quot;[SystemFolder]certutil.exe&quot; -delstore Root 34024FCC660108A2BFB15D6DAD7E6AA774FE262F"
                   Execute="deferred" Impersonate="no" Return="ignore" />
 
     <InstallExecuteSequence>

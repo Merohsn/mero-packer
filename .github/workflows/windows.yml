@@ -143,6 +143,17 @@ jobs:
               "package registered after the manual run: $([bool]$again) $($again.PackageFullName)"
               $f = 'C:\ProgramData\Mero Packer\identity.log'
               if (Test-Path $f) { "--- identity log"; Get-Content $f } else { "missing: $f" }
+
+              $m = Join-Path $dir 'MeroPacker.msix'
+              if (Test-Path $m) {
+                "msix: $((Get-Item $m).Length) bytes, sha256 $((Get-FileHash $m -Algorithm SHA256).Hash)"
+              }
+              try {
+                "--- appx deployment log (last entries)"
+                Get-AppxLog -All | Select-Object -Last 12 | Format-Table -AutoSize | Out-String -Width 220
+              } catch {
+                "no appx log: $($_.Exception.Message)"
+              }
             } else {
               "missing: $script"
             }

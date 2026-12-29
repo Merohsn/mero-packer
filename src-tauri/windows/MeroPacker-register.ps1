@@ -86,6 +86,23 @@ try {
         }
     }
 
+    # Older builds shipped a different certificate under the same name. Remove
+    # any other Mero Packer certificate, so a machine does not keep trusting a
+    # key that nothing is signed with any more.
+    foreach ($store in @('TrustedPeople', 'Root')) {
+        Get-ChildItem "Cert:\LocalMachine\$store" |
+            Where-Object { $_.Subject -eq 'CN=Mero Packer' -and $_.Thumbprint -ne $thumbprint } |
+            ForEach-Object {
+                $stale = $_.Thumbprint
+                try {
+                    Remove-Item -LiteralPath $_.PSPath -Force
+                    Add-Line ("certificate: removed stale " + $stale + " from LocalMachine\" + $store)
+                } catch {
+                    Add-Line ("certificate: could not remove stale " + $stale + " from LocalMachine\" + $store)
+                }
+            }
+    }
+
     $already = Get-AppxPackage -Name 'MeroPacker' -ErrorAction SilentlyContinue
     if ($already) {
         Add-Line ("package: already registered " + $already.PackageFullName)
