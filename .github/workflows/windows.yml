@@ -6,6 +6,12 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+# A new push replaces the run it supersedes instead of queueing a second one
+# behind it. Two builds of the same commit is how duplicate failures happen.
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build installers
