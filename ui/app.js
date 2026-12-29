@@ -1155,6 +1155,34 @@ async function runStartupVerb(verb) {
     return;
   }
 
+  // "Add to zip" and friends create the archive straight away, beside the
+  // thing being archived, and end.
+  if (verb.kind === "addFormat" || verb.kind === "archiveHere") {
+    const format = verb.format || "sevenZ";
+    await enterDialogMode(t("working"), 470, 220);
+    el("verb-overlay").hidden = false;
+    el("verb-title").textContent = t("working");
+    el("verb-detail").textContent = verb.path;
+    await invoke("show_window");
+    try {
+      const out = await invoke("archive_target", { path: verb.path, format });
+      el("verb-detail").textContent = out;
+      await invoke("create_archive", {
+        out,
+        format,
+        inputs: [verb.path],
+        level: 5,
+        password: null,
+      });
+      await invoke("quit_app");
+    } catch (error) {
+      el("verb-title").textContent = t("testFailed");
+      el("verb-detail").textContent = String(error);
+      setTimeout(() => invoke("quit_app"), 6000);
+    }
+    return;
+  }
+
   if (verb.kind === "extractTo") {
     await enterDialogMode(t("extractTitle"), 560, 470);
     el("extract-dest").value = "";

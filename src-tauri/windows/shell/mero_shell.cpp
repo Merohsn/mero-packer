@@ -45,8 +45,11 @@ enum class Verb {
   Open,
   ExtractHere,
   ExtractTo,
-  Add,
-  AddFolder,
+  AddZip,
+  AddSevenZ,
+  AddTar,
+  AddTarGz,
+  ArchiveHere,
 };
 
 bool IsMenu(Verb verb) { return verb == Verb::MenuFiles || verb == Verb::MenuBackground; }
@@ -187,7 +190,7 @@ class CCommand final : public IExplorerCommand {
     if (path.empty()) return E_INVALIDARG;
 
     const std::wstring exe = ExePath();
-    std::wstring arguments = Flag();
+    std::wstring arguments = Arguments();
     if (!arguments.empty()) arguments += L' ';
     arguments += L'"';
     arguments += path;
@@ -214,19 +217,26 @@ class CCommand final : public IExplorerCommand {
       case Verb::Open: return L"Open with Mero Packer";
       case Verb::ExtractHere: return L"Extract Here";
       case Verb::ExtractTo: return L"Extract to folder";
-      case Verb::Add:
-      case Verb::AddFolder: return L"Add to archive...";
+      case Verb::AddZip: return L"Add to zip";
+      case Verb::AddSevenZ: return L"Add to 7z";
+      case Verb::AddTar: return L"Add to tar";
+      case Verb::AddTarGz: return L"Add to tar.gz";
+      case Verb::ArchiveHere: return L"Archive here";
     }
     return L"Mero Packer";
   }
 
-  const wchar_t* Flag() const {
+  /// The switch, and the format when the verb names one.
+  std::wstring Arguments() const {
     switch (verb_) {
       case Verb::Open: return L"";
       case Verb::ExtractHere: return L"--extract-here";
       case Verb::ExtractTo: return L"--extract-to";
-      case Verb::Add: return L"--add";
-      case Verb::AddFolder: return L"--add-folder";
+      case Verb::AddZip: return L"--add-format zip";
+      case Verb::AddSevenZ: return L"--add-format sevenZ";
+      case Verb::AddTar: return L"--add-format tar";
+      case Verb::AddTarGz: return L"--add-format tarGz";
+      case Verb::ArchiveHere: return L"--archive-here";
       default: return L"";
     }
   }

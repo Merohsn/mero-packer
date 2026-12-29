@@ -10,9 +10,12 @@ use mero_archive as engine;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Verb {
-    /// extractHere | extractTo | add | addFolder
+    /// extractHere | extractTo | add | addFolder | addFormat | archiveHere
     pub kind: String,
     pub path: String,
+    /// Only for addFormat: zip, sevenZ, tar or tarGz.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
 }
 
 struct StartupState(Mutex<Option<Verb>>);
@@ -20,11 +23,24 @@ struct StartupState(Mutex<Option<Verb>>);
 fn parse_verb() -> Option<Verb> {
     let mut args = std::env::args().skip(1);
     let flag = args.next()?;
+
+    // "Add to zip" and its siblings name a format before the path.
+    if flag == "--add-format" {
+        let format = args.next()?;
+        let path = args.next()?;
+        return Some(Verb {
+            kind: "addFormat".to_string(),
+            path,
+            format: Some(format),
+        });
+    }
+
     let kind = match flag.as_str() {
         "--extract-here" => "extractHere",
         "--extract-to" => "extractTo",
         "--add" => "add",
         "--add-folder" => "addFolder",
+        "--archive-here" => "archiveHere",
         other => {
             // A plain path: how Windows launches us from "Open with" and from
             // the archive association. Anything else that looks like a switch
@@ -35,6 +51,7 @@ fn parse_verb() -> Option<Verb> {
             return Some(Verb {
                 kind: "open".to_string(),
                 path: other.to_string(),
+                format: None,
             });
         }
     };
@@ -42,6 +59,7 @@ fn parse_verb() -> Option<Verb> {
     Some(Verb {
         kind: kind.to_string(),
         path,
+        format: None,
     })
 }
 
@@ -303,6 +321,42 @@ fn set_window_title(window: tauri::WebviewWindow, title: String) -> Result<(), S
     window.set_title(&title).map_err(|e| e.to_string())
 }
 
+/// Where "Add to zip" and friends put the new archive: beside the thing being
+/// archived, named after it, and never on top of a file that is already there.
+#[tauri::command]
+fn archive_target(path: String, format: String) -> Result<String, String> {
+    let source = PathBuf::from(&path);
+    let extension = match format.as_str() {
+        "zip" => "zip",
+        "tar" => "tar",
+        "tarGz" => "tar.gz",
+        _ => "7z",
+    };
+
+    let meta = std::fs::metadata(&source).map_err(|e| e.to_string())?;
+    let parent = source.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+
+    let stem = if meta.is_dir() {
+        source
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| "archive".to_string())
+    } else {
+        source
+            .file_stem()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| "archive".to_string())
+    };
+
+    let mut candidate = parent.join(format!("{stem}.{extension}"));
+    let mut index = 2;
+    while candidate.exists() {
+        candidate = parent.join(format!("{stem} ({index}).{extension}"));
+        index += 1;
+    }
+    Ok(candidate.to_string_lossy().to_string())
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppInfo {
@@ -369,7 +423,12 @@ pub fn run() {
     // Here shows no window at all.
     let shell_dialog_launch = verb
         .as_ref()
-        .map(|verb| matches!(verb.kind.as_str(), "add" | "addFolder" | "extractTo" | "extractHere"))
+        .map(|verb| {
+            matches!(
+                verb.kind.as_str(),
+                "add" | "addFolder" | "extractTo" | "extractHere" | "addFormat" | "archiveHere"
+            )
+        })
         .unwrap_or(false);
 
     tauri::Builder::default()
@@ -411,6 +470,7 @@ pub fn run() {
             menu_log_path,
             reveal,
             sibling_folder,
+            archive_target,
             settings_path,
             load_settings,
             save_settings,
