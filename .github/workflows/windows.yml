@@ -154,6 +154,30 @@ jobs:
               } catch {
                 "no appx log: $($_.Exception.Message)"
               }
+
+              # What the deployment stack is looking at: every file in the
+              # folder the package points at, then the same call with the error
+              # written out in full.
+              "--- every file in the install folder"
+              Get-ChildItem $dir -File | ForEach-Object { "  $($_.Name)  $($_.Length)" }
+              "manifest exe present: $(Test-Path (Join-Path $dir 'mero-packer.exe'))"
+              "manifest dll present: $(Test-Path (Join-Path $dir 'mero-packer-shell.dll'))"
+              "--- Add-AppxPackage, error in full"
+              try {
+                Add-AppxPackage -Path (Join-Path $dir 'MeroPacker.msix') -ExternalLocation $dir -ErrorAction Stop
+                "register attempt: ok"
+              } catch {
+                $e = $_.Exception
+                "type: $($e.GetType().FullName)"
+                "message: $($e.Message)"
+                "hresult: 0x$('{0:X8}' -f $e.HResult)"
+                while ($e.InnerException) {
+                  $e = $e.InnerException
+                  "inner: $($e.GetType().FullName): $($e.Message) (0x$('{0:X8}' -f $e.HResult))"
+                }
+              }
+              $after = Get-AppxPackage -Name MeroPacker
+              "registered after the detailed attempt: $([bool]$after) $($after.PackageFullName)"
             } else {
               "missing: $script"
             }
