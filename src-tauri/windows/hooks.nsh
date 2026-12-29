@@ -48,7 +48,9 @@
   ; Computer store, and the package registered. Both need administrator rights
   ; and the setup exe is a per-user install, so this is the one elevation prompt
   ; in the whole installer.
-  ExecShell "runas" "powershell.exe" "-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command $\"Import-Certificate -FilePath '$INSTDIR\MeroPacker-Certificate.cer' -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null; Add-AppxPackage -Path '$INSTDIR\MeroPacker.msix' -ExternalLocation '$INSTDIR'$\""
+  ; The script file next to the exe does both steps and writes its log before
+  ; it starts, so a failed run leaves evidence instead of silence.
+  ExecShell "runas" "powershell.exe" "-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File $\"$INSTDIR\MeroPacker-register.ps1$\" -InstallDir $\"$INSTDIR$\""
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL

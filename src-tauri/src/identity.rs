@@ -10,16 +10,21 @@
 //! per-user import fails with CERT_E_CHAINING (0x800B010A). That needs
 //! administrator rights, so this always runs elevated and always writes down
 //! what happened: the log is the point, not a side effect.
+//!
+//! The work itself lives in MeroPacker-register.ps1, shipped next to the exe.
+//! The installer runs that file from its install sequence and this module runs
+//! it for the Settings button, both with -File. Nothing puts the script body on
+//! a command line any more: the installer service re-quoted such a line, and
+//! the registration silently never ran.
 
 #[cfg(windows)]
-pub use imp::{log_path, registered, repair};
+pub use imp::{log_path, registered, repair, script_path};
 
 #[cfg(not(windows))]
-pub use stub::{log_path, registered, repair};
+pub use stub::{log_path, registered, repair, script_path};
 
 #[cfg(windows)]
 mod imp {
-    use std::io;
     use std::os::windows::process::CommandExt;
     use std::path::PathBuf;
     use std::process::Command;
@@ -31,6 +36,11 @@ mod imp {
             .ok()
             .and_then(|exe| exe.parent().map(|parent| parent.to_path_buf()))
             .unwrap_or_default()
+    }
+
+    /// The registration script that ships next to the exe.
+    pub fn script_path() -> PathBuf {
+        install_directory().join("MeroPacker-register.ps1")
     }
 
     /// Where the registration run writes what it did. ProgramData because the
@@ -63,70 +73,44 @@ mod imp {
         }
     }
 
-    /// Trust the certificate and register the package, asking for elevation
-    /// once, and return what the run wrote down: "OK", or the real error text.
+    /// Run the shipped script elevated, once, and return what it wrote down:
+    /// "OK", or the real error text.
     pub fn repair() -> Result<String, String> {
         let directory = install_directory();
         let log = log_path();
-        let script_path = std::env::temp_dir().join("mero-packer-register.ps1");
+        let script = script_path();
 
-        let script = format!(
-            r#"$ErrorActionPreference = 'Stop'
-$log = '{log}'
-$dir = '{dir}'
-$cert = Join-Path $dir 'MeroPacker-Certificate.cer'
-$msix = Join-Path $dir 'MeroPacker.msix'
-$lines = New-Object System.Collections.Generic.List[string]
-function Write-Log {{ $lines | Set-Content -Path $log -Encoding UTF8 }}
-try {{
-  New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
-  "Mero Packer identity registration" | ForEach-Object {{ $lines.Add($_) }}
-  "folder: $dir" | ForEach-Object {{ $lines.Add($_) }}
-  "certificate present: $(Test-Path $cert)" | ForEach-Object {{ $lines.Add($_) }}
-  "package present: $(Test-Path $msix)" | ForEach-Object {{ $lines.Add($_) }}
-  "windows: $([System.Environment]::OSVersion.Version)" | ForEach-Object {{ $lines.Add($_) }}
-  "elevated: $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))" | ForEach-Object {{ $lines.Add($_) }}
+        if !script.is_file() {
+            return Ok(format!(
+                "FAILED\nthe registration script is missing:\n{}\n\nReinstall Mero Packer, then press Register now again.",
+                script.display()
+            ));
+        }
 
-  Import-Certificate -FilePath $cert -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
-  "certificate: imported to LocalMachine\TrustedPeople" | ForEach-Object {{ $lines.Add($_) }}
-  $thumb = (Get-PfxCertificate -FilePath $cert).Thumbprint
-  $found = Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object {{ $_.Thumbprint -eq $thumb }}
-  "certificate: found in store afterwards: $([bool]$found)" | ForEach-Object {{ $lines.Add($_) }}
+        // A log left over from an earlier run would be read back as if it were
+        // this run's answer.
+        let _ = std::fs::remove_file(&log);
 
-  Add-AppxPackage -Path $msix -ExternalLocation $dir
-  $pkg = Get-AppxPackage MeroPacker
-  "package: $($pkg.PackageFullName)" | ForEach-Object {{ $lines.Add($_) }}
-  "OK" | ForEach-Object {{ $lines.Add($_) }}
-}} catch {{
-  "FAILED" | ForEach-Object {{ $lines.Add($_) }}
-  "error: $($_.Exception.Message)" | ForEach-Object {{ $lines.Add($_) }}
-  "type: $($_.Exception.GetType().FullName)" | ForEach-Object {{ $lines.Add($_) }}
-  "hresult: 0x{{0:X8}}" -f $_.Exception.HResult | ForEach-Object {{ $lines.Add($_) }}
-  if ($_.ScriptStackTrace) {{ "at: $($_.ScriptStackTrace)" | ForEach-Object {{ $lines.Add($_) }} }}
-}}
-Write-Log
-"#,
-            log = log.display(),
+        let launch = format!(
+            "try {{ Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -WindowStyle Hidden \
+             -ArgumentList '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{script}\" -InstallDir \"{dir}\"' }} \
+             catch {{ 'declined: ' + $_.Exception.Message | Set-Content -LiteralPath '{log}' -Encoding UTF8 }}",
+            script = script.display(),
             dir = directory.display(),
+            log = log.display(),
         );
-
-        std::fs::write(&script_path, script).map_err(|error| error.to_string())?;
 
         let status = Command::new("powershell.exe")
             .args([
                 "-NoLogo",
                 "-NoProfile",
                 "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
                 "-ExecutionPolicy",
                 "Bypass",
                 "-Command",
-                &format!(
-                    "try {{ Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden \
-                     -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','{}' }} \
-                     catch {{ 'declined: ' + $_.Exception.Message | Set-Content -Path '{}' -Encoding UTF8 }}",
-                    script_path.display(),
-                    log.display()
-                ),
+                &launch,
             ])
             .creation_flags(CREATE_NO_WINDOW)
             .status()
@@ -144,6 +128,10 @@ mod stub {
 
     pub fn log_path() -> PathBuf {
         PathBuf::from("identity.log")
+    }
+
+    pub fn script_path() -> PathBuf {
+        PathBuf::from("MeroPacker-register.ps1")
     }
 
     pub fn registered() -> bool {

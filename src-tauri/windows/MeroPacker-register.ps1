@@ -1,0 +1,116 @@
+# Registers the Mero Packer identity package, which is what gives the app the
+# Windows 11 right-click menu.
+#
+# Two callers run this script, and neither one builds a command line with the
+# PowerShell body inside it any more: the MSI runs it from its install
+# sequence, and the app's Settings page runs it elevated when the user presses
+# Register now. Both use -File, so no installer service ever gets to re-quote
+# the code.
+#
+# It writes the log before it does anything else, so a run that dies still
+# leaves a file that says where it got to. The log is the point.
+
+param(
+    [string]$InstallDir = $PSScriptRoot,
+    [string]$LogPath = (Join-Path $env:ProgramData 'Mero Packer\identity.log')
+)
+
+$ErrorActionPreference = 'Stop'
+
+$lines = New-Object System.Collections.Generic.List[string]
+
+function Write-Log {
+    try {
+        $folder = Split-Path -Parent $LogPath
+        if ($folder -and -not (Test-Path -LiteralPath $folder)) {
+            New-Item -ItemType Directory -Force -Path $folder | Out-Null
+        }
+        $lines | Set-Content -LiteralPath $LogPath -Encoding UTF8
+    } catch {
+        # A log that cannot be written must not stop the registration.
+    }
+}
+
+function Add-Line([string]$text) {
+    $lines.Add($text)
+    Write-Log
+}
+
+# First thing written, before any work at all.
+Add-Line 'Mero Packer identity registration'
+Add-Line ("started: " + (Get-Date -Format o))
+Add-Line ("script: " + $PSCommandPath)
+Add-Line ("folder: " + $InstallDir)
+
+try {
+    $principal = New-Object Security.Principal.WindowsPrincipal(
+        [Security.Principal.WindowsIdentity]::GetCurrent())
+    $elevated = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    Add-Line ("elevated: " + $elevated)
+    Add-Line ("windows: " + [System.Environment]::OSVersion.Version)
+
+    $cert = Join-Path $InstallDir 'MeroPacker-Certificate.cer'
+    $msix = Join-Path $InstallDir 'MeroPacker.msix'
+    Add-Line ("certificate present: " + (Test-Path -LiteralPath $cert))
+    Add-Line ("package present: " + (Test-Path -LiteralPath $msix))
+
+    if (-not (Test-Path -LiteralPath $msix)) {
+        throw "the identity package is missing next to the app: $msix"
+    }
+
+    if (Test-Path -LiteralPath $cert) {
+        $thumbprint = (Get-PfxCertificate -FilePath $cert).Thumbprint
+        Add-Line ("certificate thumbprint: " + $thumbprint)
+        $trusted = Get-ChildItem Cert:\LocalMachine\TrustedPeople |
+            Where-Object { $_.Thumbprint -eq $thumbprint }
+        if ($trusted) {
+            Add-Line 'certificate: already trusted in LocalMachine\TrustedPeople'
+        } else {
+            Import-Certificate -FilePath $cert -CertStoreLocation Cert:\LocalMachine\TrustedPeople |
+                Out-Null
+            Add-Line 'certificate: imported into LocalMachine\TrustedPeople'
+        }
+        $trusted = Get-ChildItem Cert:\LocalMachine\TrustedPeople |
+            Where-Object { $_.Thumbprint -eq $thumbprint }
+        Add-Line ("certificate: in store afterwards: " + [bool]$trusted)
+        if (-not $trusted) {
+            throw 'the certificate did not land in LocalMachine\TrustedPeople'
+        }
+    }
+
+    $already = Get-AppxPackage -Name 'MeroPacker' -ErrorAction SilentlyContinue
+    if ($already) {
+        Add-Line ("package: already registered " + $already.PackageFullName)
+    }
+
+    Add-Line 'package: registering'
+    try {
+        Add-AppxPackage -Path $msix -ExternalLocation $InstallDir
+    } catch {
+        # Reinstalling the same version is refused as "already installed". If
+        # the package is there afterwards, that is a success, not a failure.
+        $present = Get-AppxPackage -Name 'MeroPacker' -ErrorAction SilentlyContinue
+        if (-not $present) { throw }
+        Add-Line ("package: Add-AppxPackage said: " + $_.Exception.Message)
+        Add-Line ("package: but it is registered: " + $present.PackageFullName)
+    }
+
+    $package = Get-AppxPackage -Name 'MeroPacker'
+    if (-not $package) {
+        throw 'Add-AppxPackage finished without an error but the package is not registered'
+    }
+    Add-Line ("package: " + $package.PackageFullName)
+    Add-Line 'OK'
+    Write-Log
+    exit 0
+} catch {
+    Add-Line 'FAILED'
+    Add-Line ("error: " + $_.Exception.Message)
+    Add-Line ("type: " + $_.Exception.GetType().FullName)
+    Add-Line ("hresult: 0x{0:X8}" -f $_.Exception.HResult)
+    if ($_.ScriptStackTrace) {
+        Add-Line ("at: " + $_.ScriptStackTrace)
+    }
+    Write-Log
+    exit 1
+}

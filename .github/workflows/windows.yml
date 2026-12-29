@@ -123,6 +123,31 @@ jobs:
           "--- custom action lines from the install log"
           Select-String -Path $log -Pattern 'MeroPacker' | Select-Object -First 20 | ForEach-Object { $_.Line }
 
+          # If the install sequence still did not register the package, run the
+          # same script the installer runs, by hand, from the installed folder.
+          # That separates "the installer never started it" from "the script
+          # itself fails", which the log alone cannot tell apart.
+          if (-not (Get-AppxPackage MeroPacker)) {
+            $dir = "C:\Program Files\Mero Packer"
+            if (!(Test-Path $dir)) {
+              $dir = (Get-ChildItem "C:\Program Files" -Directory | Where-Object { $_.Name -like 'Mero*' } | Select-Object -First 1).FullName
+            }
+            "--- installed folder: $dir"
+            Get-ChildItem $dir -Filter 'MeroPacker*' | ForEach-Object { "  $($_.Name)" }
+            $script = Join-Path $dir 'MeroPacker-register.ps1'
+            if (Test-Path $script) {
+              "--- running the shipped script by hand"
+              & powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script -InstallDir $dir
+              "script exit code: $LASTEXITCODE"
+              $again = Get-AppxPackage MeroPacker
+              "package registered after the manual run: $([bool]$again) $($again.PackageFullName)"
+              $f = 'C:\ProgramData\Mero Packer\identity.log'
+              if (Test-Path $f) { "--- identity log"; Get-Content $f } else { "missing: $f" }
+            } else {
+              "missing: $script"
+            }
+          }
+
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:

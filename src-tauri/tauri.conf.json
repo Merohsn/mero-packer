@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Mero Packer",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "identifier": "com.mero.packer",
   "build": {
     "frontendDist": "../ui"
@@ -156,6 +156,7 @@
     ],
     "resources": {
       "windows/mero-packer-shell.dll": "mero-packer-shell.dll",
+      "windows/MeroPacker-register.ps1": "MeroPacker-register.ps1",
       "windows/MeroPacker.msix": "MeroPacker.msix",
       "windows/MeroPacker-Certificate.cer": "MeroPacker-Certificate.cer"
     }
