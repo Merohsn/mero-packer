@@ -360,7 +360,7 @@ async function applyTitle() {
   const base = "Mero Packer";
   let title = base;
   if (state.archive) {
-    title = state.settings.fullPaths ? `${state.archive.path} — ${base}` : `${basename(state.archive.path)} — ${base}`;
+    title = state.settings.fullPaths ? `${state.archive.path} · ${base}` : `${basename(state.archive.path)} · ${base}`;
   }
   try {
     await invoke("set_window_title", { title });
@@ -907,7 +907,7 @@ function openInfo() {
     [t("infoFolders"), String(info.dirCount)],
     [t("infoSize"), formatSize(info.totalSize) || "0"],
     [t("infoPacked"), formatSize(info.packedSize) || "0"],
-    [t("infoRatio"), ratio(info.totalSize, info.packedSize) || "—"],
+    [t("infoRatio"), ratio(info.totalSize, info.packedSize) || "-"],
   ]);
 
   const selected = state.entries.filter((entry) => state.selected.has(entry.raw));
@@ -916,10 +916,10 @@ function openInfo() {
     factList(el("info-entry"), [
       [t("name"), entry.path],
       [t("type"), typeLabel(entry)],
-      [t("infoSize"), entry.isDir ? "—" : formatSize(entry.size) || "0"],
-      [t("infoPacked"), entry.isDir ? "—" : formatSize(entry.packed) || "0"],
-      [t("infoRatio"), entry.isDir ? "—" : ratio(entry.size, entry.packed) || "—"],
-      [t("infoModified"), formatTime(entry.modified) || "—"],
+      [t("infoSize"), entry.isDir ? "-" : formatSize(entry.size) || "0"],
+      [t("infoPacked"), entry.isDir ? "-" : formatSize(entry.packed) || "0"],
+      [t("infoRatio"), entry.isDir ? "-" : ratio(entry.size, entry.packed) || "-"],
+      [t("infoModified"), formatTime(entry.modified) || "-"],
     ]);
   } else {
     factList(el("info-entry"), [[t("infoSelected"), selected.length ? `${selected.length}` : t("infoNothingSelected")]]);
@@ -1319,7 +1319,7 @@ function wire() {
     list.replaceChildren();
     for (const component of info.components) {
       const item = document.createElement("li");
-      item.textContent = `${component.name} — ${component.licence} — ${component.usage}`;
+      item.textContent = `${component.name} · ${component.licence} · ${component.usage}`;
       list.append(item);
     }
     el("dlg-about").showModal();
